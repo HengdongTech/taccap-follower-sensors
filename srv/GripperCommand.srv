@@ -1,0 +1,22 @@
+# status (default), enable_position, enable_grasp, position, grasp, hold, release, stop
+string command "status"
+# Normalized opening, not radians or metres. Negative sentinel: no target supplied.
+float64 opening -1.0
+# Grasp only: positive motor torque budget in N*m; NOT jaw force in newtons.
+float64 grasp_torque_nm 0.0
+bool grip false
+---
+# For a motion request success means submitted, not reached.
+bool success
+string message
+string controller
+string state
+bool feedback_valid
+bool motor_enabled
+float64 actual_opening
+# NaN without an active controller. With force control, sampled on the SDK loop.
+float64 target_opening
+# Only meaningful for the force_position controller.
+bool arrived
+bool holding
+string fault_reason

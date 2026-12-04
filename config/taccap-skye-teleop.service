@@ -1,0 +1,13 @@
+[Unit]
+Description=TacCap USB follower grippers on the Gento-Skye teleop graph
+
+[Service]
+Type=simple
+ExecStart=%h/taccap_ws/install/taccap_follower_sensors/lib/taccap_follower_sensors/skye_start
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=20
+Restart=no
+
+[Install]
+WantedBy=default.target
