@@ -1,6 +1,6 @@
 # TacCap 从夹爪 ROS 2 传感器发布包
 
-[原插孔 USB 带宽故障修复记录：接线、授权、启动顺序与 44 路 30 Hz 验收](usb-bandwidth-fix.md)
+[原插孔 USB 带宽故障修复记录：接线、授权、启动顺序与 44 路 30 Hz 验收](docs/usb-bandwidth-fix.md)
 
 Gento-Skye 用 `skye_teleop.launch.py` 对接原有手柄话题；使用 Apex 的 DDS 环境，不使用本页的本机 Fast DDS 配置。见[本机 Skye 的操作、服务管理与回滚说明](docs/gento-skye-teleop.md)。
 
@@ -47,7 +47,7 @@ ros2 launch taccap_follower_sensors followers.launch.py \
   right_wrist_uvc_bytes:=1600 image_hz:=60 fast_rect_width:=200 inference:=true
 ```
 
-本机已构建此后端。其他机器可安装发行版 `libuvc-dev`、`libusb-1.0-0-dev`、`libjpeg-dev` 后重新构建；本机使用工作区内发行版静态库，CMake 参数为 `-DTACCAP_UVC_ROOT=$HOME/taccap_ws/build/right-port-deps/sysroot/usr`。双腕跟随模式需允许采集用户读写两台 XC 的原始 USB 字符设备，不需要 root 启动 ROS。[按端口和序列号临时授权](usb-bandwidth-fix.md)；重插/重启后设备号和 ACL 可能改变。
+本机已构建此后端。其他机器可安装发行版 `libuvc-dev`、`libusb-1.0-0-dev`、`libjpeg-dev` 后重新构建；本机使用工作区内发行版静态库，CMake 参数为 `-DTACCAP_UVC_ROOT=$HOME/taccap_ws/build/right-port-deps/sysroot/usr`。双腕跟随模式需允许采集用户读写两台 XC 的原始 USB 字符设备，不需要 root 启动 ROS。[按端口和序列号临时授权](docs/usb-bandwidth-fix.md)；重插/重启后设备号和 ACL 可能改变。
 
 若仅需子集，也可显式选择以下配置：
 
