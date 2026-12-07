@@ -1,8 +1,11 @@
 # TacCap 从夹爪 ROS 2 传感器发布包
 
-[原插孔 USB 带宽故障修复记录：接线、授权、启动顺序与 44 路 30 Hz 验收](docs/usb-bandwidth-fix.md)
+文档总目录：[docs/README.md](docs/README.md)（遥操作、USB 修复、传感器、控制、卸爪说明一览）。
 
-Gento-Skye 用 `skye_teleop.launch.py` 对接原有手柄话题；使用 Apex 的 DDS 环境，不使用本页的本机 Fast DDS 配置。见[本机 Skye 的操作、服务管理与回滚说明](docs/gento-skye-teleop.md)。
+- [Gento-Skye 遥操作：启动、手柄、排查与回滚](docs/gento-skye-teleop.md)
+- [USB 带宽修复：接线、授权、启动顺序与 44 路 30 Hz 验收](docs/usb-bandwidth-fix.md)
+
+Gento-Skye 用 `skye_teleop.launch.py` 对接原有手柄话题；使用 Apex 的 DDS 环境，不使用本页的本机 Fast DDS 配置。
 
 `taccap_follower_sensors` 是 ROS 2 Humble 的 **C++17 / `ament_cmake` / `rclcpp`** 包，默认只读传感器。`control:=true` 还会提供左右独立的夹爪命令服务；仅启动不会使能电机，两模式都不写 MCU Flash。每侧一个节点 `/taccap/{left,right}/follower_sensors`；同一进程内 `/taccap/sensor_driver` 持有启动参数。启动时只扫描一次 MCU，按固件角色和侧别选从爪，再按物理 USB Hub 匹配腕相机、两根指尖。
 
@@ -19,12 +22,12 @@ colcon build --packages-select taccap_follower_sensors \
   --cmake-args -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE=/usr/bin/python3
 source install/setup.bash
 source "$(ros2 pkg prefix --share taccap_follower_sensors)/config/local-env.bash"
-# 本机左爪 1-1、右爪 5-2，全量采集；双腕原始 USB 节点均需可读写
+# 本机左爪 1-1、右爪 5-3，全量采集；双腕原始 USB 节点均需可读写
 ros2 launch taccap_follower_sensors followers.launch.py \
   right_wrist_uvc_bytes:=1600 image_hz:=60 fast_rect_width:=200 inference:=true
 ```
 
-串口和相机不能同时借给两个程序；先退出独立 SDK 查看器和 `taccap_image_rate`。**启动时保持指尖无接触**：每根 GSPS 打开时建立各自的差分参考，后续订阅或退出 ROS 图像查看器不会重新打开设备，不需要每抓一次都重取参考。
+串口和相机不能同时借给两个程序；先退出独立 SDK 查看器和 `taccap_image_rate`，全量测速前也先停 `taccap-skye-teleop`。**启动时保持指尖无接触**：每根 GSPS 打开时建立各自的差分参考，后续订阅或退出 ROS 图像查看器不会重新打开设备，不需要每抓一次都重取参考。
 
 ```bash
 # 只发左爪 IMU、电机状态与事件，不开任何相机
@@ -37,7 +40,7 @@ ros2 launch taccap_follower_sensors followers.launch.py side:=left inference:=tr
 
 **夹爪控制**：把 `control:=true` 加到同一条启动命令上；不要另开一个驱动。选中侧的 `/taccap/{side}/control/command` 接收 `taccap_follower_sensors/srv/GripperCommand`。例如 `ros2 service call /taccap/left/control/command taccap_follower_sensors/srv/GripperCommand '{command: status}'` 只查询左爪。位置模式为 `enable_position` → `position`（`opening` 为归一化开度）→ `stop`；限力模式为 `enable_grasp` → `grasp`（还需电机力矩预算 `grasp_torque_nm`）→ `stop`。`hold` 保持当前位置，`release` 张到全开；请根据实测开度而非请求回执判断是否已到位。完整左右爪命令示例：[项目控制速查](docs/follower-sdk-control.md)。
 
-**双腕同配置，不换插孔。** 右爪在 `5-2` 时，原 SDK/V4L2 路径给右腕预留 3060 B/微帧，两指各要 944 B/微帧，第三路被拒绝。设置 `right_wrist_uvc_bytes:=1600`，左右腕默认都改用 libuvc，各自请求 1600 B/微帧，发布自己的 `640×480 bgr8` 图像。四指仍用厂商 SDK。`left_wrist_follows_right:=false` 可恢复左腕走 SDK/V4L2、仅右腕走 libuvc 的组合；`right_wrist_uvc_bytes:=0`（默认）则双腕都使用 SDK/V4L2。
+**双腕同配置，不换插孔。** 右爪在同一 USB 2 Hub 上时，原 SDK/V4L2 路径给右腕预留 3060 B/微帧，两指各要 944 B/微帧，第三路被拒绝（历史 `5-2`、换孔后的 `5-3` 均复现）。设置 `right_wrist_uvc_bytes:=1600`，左右腕默认都改用 libuvc，各自请求 1600 B/微帧，发布自己的 `640×480 bgr8` 图像。四指仍用厂商 SDK。`left_wrist_follows_right:=false` 可恢复左腕走 SDK/V4L2、仅右腕走 libuvc 的组合；`right_wrist_uvc_bytes:=0`（默认）则双腕都使用 SDK/V4L2。
 
 ```bash
 # 与上面一样 source ROS、工作区及 config/local-env.bash 后：

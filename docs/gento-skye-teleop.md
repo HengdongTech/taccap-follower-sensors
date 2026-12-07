@@ -62,7 +62,7 @@ ros2 run taccap_follower_sensors skye_start wrist:=true tactile:=true inference:
 systemctl --user start taccap-skye-teleop
 ```
 
-完整图像模式沿用双腕 `1600 B/微帧`。之前 Fast DDS 本机采集的 44 路 30 Hz 结果，**不等于**在 Apex 的 CycloneDDS 网络或机械臂运动时再次达到了相同速率。
+完整图像模式沿用双腕 `1600 B/微帧`；当前接线为左 `1-1`、右 `5-3`，授权与验收步骤见 [USB 带宽修复指南](usb-bandwidth-fix.md)。本机 Fast DDS 采集的 44 路 30 Hz 结果，**不等于**在 Apex 的 CycloneDDS 网络或机械臂运动时再次达到了相同速率。
 
 恢复 DM：先在 Apex 停止 Teleop，然后执行下列命令。它只恢复原厂工具选择，不启动机械臂。
 
@@ -72,7 +72,15 @@ source /etc/apex/apex_ros_env.sh
 /usr/bin/python3 ~/taccap_ws/src/taccap_follower_sensors/tools/skye_tool_select.py dm
 ```
 
-## 此机验收（2026-12-04）
+## 此机验收
+
+### 2026-12-05（新 USB 接线后复测）
+
+- **隔离域 `86`，真夹爪 + 厂商 `VR_reader`**：先停生产夹爪服务，再在本机启动 `skye_teleop.launch.py`；`skye_vr_loopback.py --move` 通过。左爪开度约 `0.109 → 0.011` 后握把松开禁能；右爪约 `0.113 → 0.014` 后断流禁能；动作期间对侧保持禁用。退出码 `0`。没有启动机械臂/底盘控制。
+- **生产域 `10`，日常 MCU 服务**：恢复 `taccap-skye-teleop` 后只读探测：左右反馈约 `50 Hz` / `49 Hz`，电机未使能，故障字 `L/R = [0]`；左右 `enable*` / `gripperValue*` 均由对应 `/taccap/{side}/follower_sensors` 订阅。当时生产 `/tj/VR_reader` 未运行，**不等于**已验证真实头显。
+- **生产域 `10`，完整相机 + 推理**：同一生产环境前台 `skye_start wrist:=true tactile:=true inference:=true` 时，六台相机能开流（运行中两腕 `alt 8`、四指 `alt 6`），左右反馈约 `49.9 Hz`；但独立收端 60 秒内腕图与指尖多路约 `22–27 Hz`，**未**达到本机 Fast DDS 的 44 路 30 Hz。日常遥操作仍用默认 MCU 服务即可。
+
+### 2026-12-04
 
 - **生产域 `10`**：Apex Tool 配置从 `dm`（修订 `1`）切到已应用的 `none`（修订 `2`）；`taccap-skye-teleop.service` 为 `active`、`enabled`。独立订阅端收到左右反馈各 `50.0 Hz`，各只有一个发布者，两个电机均未使能。验证时生产 `/tj/VR_reader` 尚未启动。此结果不等于已验证佩戴真实头显的操作。
 - **隔离域 `86`，真夹爪**：使用本机 Apex 1.1.7.4 的 `marvin_teleop/controller_udp`；模拟手柄 UDP 包，经过厂商节点发布到 ROS，再驱动每只真爪往返。左侧开度 `0.1086 → 0.0097`，右侧 `0.1130 → 0.0145`；动作期间核对另一侧禁用。没有启动机械臂/底盘控制或切换生产 mux。
