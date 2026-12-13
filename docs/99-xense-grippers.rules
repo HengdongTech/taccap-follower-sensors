@@ -1,0 +1,28 @@
+# Left follower: tegra-xusb port 1. The kernel name stays 1-1.
+# Right follower: Renesas uPD720201 (PCI 0004:01:00.0) port 3.
+# That port was bus 5 on 2026-12-07 and bus 3 after the 2026-12-11 boot.
+# Match ID_PATH, not the bus number.
+# A symlink is created only when that serial is on that port.
+# Wrist USB nodes are group plugdev (nvidia is a member) so libuvc can
+# open them after reboot or replug without another setfacl.
+#
+# Install:
+#   sudo cp 99-xense-grippers.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger --action=change --subsystem-match=usb
+#   sudo udevadm trigger --action=change --subsystem-match=video4linux
+#   sudo udevadm trigger --action=change --subsystem-match=tty
+
+SUBSYSTEM=="usb", ATTR{serial}=="XCA46A0005s", ENV{ID_PATH}=="platform-3610000.usb-usb-0:1.3", GROUP="plugdev", MODE="0660"
+SUBSYSTEM=="video4linux", ATTRS{serial}=="XCA46A0005s", ENV{ID_PATH}=="platform-3610000.usb-usb-0:1.3:1.0", ATTR{index}=="0", SYMLINK+="xense/left/wrist", GROUP="video", MODE="0660"
+
+SUBSYSTEM=="usb", ATTR{serial}=="XCA46A0006s", ENV{ID_PATH}=="platform-14160000.pcie-pci-0004:01:00.0-usb-0:3.3", GROUP="plugdev", MODE="0660"
+SUBSYSTEM=="video4linux", ATTRS{serial}=="XCA46A0006s", ENV{ID_PATH}=="platform-14160000.pcie-pci-0004:01:00.0-usb-0:3.3:1.0", ATTR{index}=="0", SYMLINK+="xense/right/wrist", GROUP="video", MODE="0660"
+
+SUBSYSTEM=="video4linux", ATTRS{serial}=="GSPS01A47A0009", ENV{ID_PATH}=="platform-3610000.usb-usb-0:1.4:1.0", ATTR{index}=="0", SYMLINK+="xense/left/finger-left", GROUP="video", MODE="0660"
+SUBSYSTEM=="video4linux", ATTRS{serial}=="GSPS01A47A0010", ENV{ID_PATH}=="platform-3610000.usb-usb-0:1.2:1.0", ATTR{index}=="0", SYMLINK+="xense/left/finger-right", GROUP="video", MODE="0660"
+SUBSYSTEM=="video4linux", ATTRS{serial}=="GSPS01A47A0011", ENV{ID_PATH}=="platform-14160000.pcie-pci-0004:01:00.0-usb-0:3.4:1.0", ATTR{index}=="0", SYMLINK+="xense/right/finger-left", GROUP="video", MODE="0660"
+SUBSYSTEM=="video4linux", ATTRS{serial}=="GSPS01A47A0012", ENV{ID_PATH}=="platform-14160000.pcie-pci-0004:01:00.0-usb-0:3.2:1.0", ATTR{index}=="0", SYMLINK+="xense/right/finger-right", GROUP="video", MODE="0660"
+
+SUBSYSTEM=="tty", ATTRS{serial}=="5C96085931", ENV{ID_PATH}=="platform-3610000.usb-usb-0:1.1:1.2", SYMLINK+="xense/left/mcu", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="tty", ATTRS{serial}=="5C96085970", ENV{ID_PATH}=="platform-14160000.pcie-pci-0004:01:00.0-usb-0:3.1:1.2", SYMLINK+="xense/right/mcu", GROUP="dialout", MODE="0660"
