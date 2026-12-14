@@ -2,7 +2,7 @@
 
 **Pico 测到追踪器，训练数据记录指尖 TCP。** 两者之间隔着一个固定的安装偏移。先按追踪器的朝向旋转这个偏移，再加上追踪器的位置，就得到指尖的位置。朝向则单独合成，再取旋转矩阵的前两列，写成 `tcp.r1` 到 `tcp.r6`。
 
-本文按[千觉文档 v0.5.0](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/common/coordinates/)（页面 v0.1.4）写两条采集路径。PC 版是 [`xense-taccap-lerobot` 0.1.6](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/pc/recording/)，直接把 TCP 写入 LeRobot。背包版是 XTac UMI Collector 0.5.0：原始 XHE 只记追踪器，V1 导出才写成 TCP。腕相机提供观测图像，两条路径都不用腕相机 SLAM 计算 TCP。安装外参取当前主线 [`ee_transform.py`](https://github.com/XenseRobotics-AI/xense-taccap-lerobot/blob/main/src/lerobot/robots/taccap_gripper/ee_transform.py)。背包 Collector 不开源；背包侧能核对的是公开文档、XHE 字段和 V1 导出结果。PC 侧的换轴和右乘外参可以对照本机源码。
+本文按[千觉文档 v0.5.0](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/common/coordinates/)（页面 v0.1.4）写两条采集路径。PC 版是 [`xense-taccap-lerobot` 0.1.6](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/pc/recording/)，直接把 TCP 写入 LeRobot。背包版是 XTac UMI Collector 0.5.0：原始 XHE 只记追踪器，V1 导出才写成 TCP。腕相机提供观测图像，两条路径都不用腕相机 SLAM 计算 TCP。安装外参取当前主线 [`ee_transform.py`](https://github.com/XenseRobotics-AI/xense-taccap-lerobot/blob/main/src/lerobot/robots/taccap_gripper/ee_transform.py)。背包 Collector 不开源；背包侧能核对的是公开文档、XHE 字段和 V1 导出结果。PC 侧的换轴和右乘外参可以对照本机源码。第 7 节写本机 Gento-Skye 怎样从关节角算出 TCP。约定取 `mirrored-v1` 时，这套工具轴与 UMI 背包版 V1 相同。
 
 ## 先读懂一个符号：谁在谁的坐标系里？
 
@@ -428,3 +428,130 @@ $$
 - **相对动作可以跨系。** 只要同一集内的相邻位姿用同一套固定参考系，局部增量 \(\Delta\mathbf T_k\) 在 W、\(W_i\)、Eᵢ 里相同。
 
 [PC 每帧记录](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/pc/recording/) · [背包版导出](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/backpack/projects-export/) · [录制器时间配对](./xense-taccap-lerobot/src/lerobot/scripts/lerobot_record.py) · [夹爪动作字段](./xense-taccap-lerobot/src/lerobot/robots/taccap_gripper/taccap_gripper.py)。历史 TacVerse 或 0.4.3 以前的背包导出，另核实 `tcp_frame_convention`、`headset_mount` 和导出原点。
+
+## 7 · Gento-Skye 上的 TCP：从关节角算到指尖
+
+前六节讲的是手持主夹爪：Pico 测追踪器，再右乘安装外参得到 TCP。本机 Gento-Skye（`Gento_skye_v1`，命名空间 `/tj`）上没有追踪器，TCP 由关节角正解得到。测量方法不同，得到的 TCP 用同一套定义：原点在闭合指尖最远端端面的中心。约定取 `mirrored-v1` 时，这套 TCP 的工具轴与 UMI 背包版 V1 导出相同。重定向的完整推导见 [umi-retarget.md](umi-retarget.md)。
+
+### 参考系和工具帧
+
+基座系 B 是 `base_link`：+X 前、+Y 左、+Z 上，`tracking_base_link` 与它重合。逆解跟踪的是手部帧 U，即 `left_tool` / `right_tool`。
+
+本机模型 `/opt/kernelmind/apex/install/marvin_description/share/marvin_description/mjcf/Gento_Skye_v1/Gento_Skye_v1.xml` 里，`flange_L` 在 `Link7_L` 的 −Y 方向 88 mm，`left_tool` 再沿法兰 +Z 向外 50 mm，所以 U 的原点在 Link7 原点外 138 mm。右臂同结构。U 的 +X 沿工具轴向外。
+
+### 怎么算
+
+输入是 `/tj/info/joint_feedback`（`marvin_msgs/Jointfeedback`）。按下面顺序拼成 19 维关节向量：
+
+$$
+\mathbf q=\bigl(\texttt{body\_positions}[0{:}3],\;\texttt{head\_positions}[0{:}2],\;\texttt{arm\_positions}[0{:}7],\;\texttt{arm\_positions}[7{:}14]\bigr).
+$$
+
+用 Pinocchio 读上面的 MJCF 做正解，取刚体 `left_tool`、`right_tool` 在 `base_link` 下的位姿 \({}^{B}\mathbf T_U(\mathbf q)\)。不用 `left_tool_site`，Pinocchio 会把它放错位置。再右乘一个固定偏移：
+
+$$
+{}^{B}\mathbf T_C(\mathbf q)={}^{B}\mathbf T_U(\mathbf q)\;{}^{U}\mathbf T_C,
+\qquad
+{}^{U}\mathbf T_C=
+\begin{bmatrix}{}^{U}\mathbf R_C & \mathbf p\\ \mathbf 0^\top & 1\end{bmatrix},
+\qquad
+\mathbf p=(0.1783,\;0,\;-0.0349)^\top\ \mathrm m .
+$$
+
+\(\mathbf p\) 两侧相同，写在 U 自己的轴里，不能直接加到基座坐标上。物理含义是：TCP 在 `left_tool` 前方 178.3 mm，再往手指偏置的一侧 34.9 mm。
+
+旋转部分由约定决定：
+
+| 约定 | 右手 \({}^{U}\mathbf R_C\) | 左手 \({}^{U}\mathbf R_C\) |
+| --- | --- | --- |
+| `same-axes` | \(\mathbf I\) | \(\mathbf I\) |
+| `mirrored-v1` | \(\mathbf I\) | \(R_x(180^\circ)=\mathrm{diag}(1,-1,-1)\) |
+
+背包版 V1 导出是 `mirrored-v1`，PC 版 0.1.6 是 `same-axes`。实现见 `~/taccap_ws/src/skye_umi_client/skye_umi_client/retarget.py` 的 `tool_T_tcp`，正解见同目录 `kinematics.py`。采集时 `/xense/{left,right}/tcp` 发布 `geometry_msgs/PoseStamped`，`frame_id` 为 `base_link`，四元数 `xyzw`，时间戳沿用同一条关节消息。
+
+### 偏移 \((0.1783,\;0,\;-0.0349)\) 从哪来
+
+这个数由模型算出，再由人核对长度。
+
+| 量 | 数值 | 来源 |
+| --- | --- | --- |
+| 安装面到 TCP，沿工具轴 | 221.26 mm | 千觉 RS00 从夹爪模型 v0.4.0：相对 `taccap_base_link` 的 209.26 mm，加转接件 12 mm |
+| 安装面到 TCP，侧向 | 34.85 mm | 同一模型，手指偏置 |
+| `left_tool` 原点 | 138 mm | 本机 MJCF：法兰 88 mm，再向外 50 mm |
+| Link7 端面 | 95 mm | 本机 `Link7_L.STL`、`Link7_R.STL` 网格沿 −Y 的边界，左右相同 |
+
+工具帧原点比端面靠外 \(138-95=43\) mm，所以沿工具轴 \(221.26-43=178.3\) mm，侧向 34.9 mm 直接取模型值。这里假设转接件直接贴在 Link7 端面上，中间没有垫别的零件；若垫了，178.3 mm 要加上垫片厚度。
+
+本机 `/home/nvidia/taccap_ws/src/XTac-UMI-Description` 是 v0.3.0，几何仍是早期 EL05 款，安装面到 TCP 为 212.9 mm，比 RS00 短 8.3 mm，不要用它的数。`urdf/Gento_Skye_v2_920_taccap.urdf` 也读不出这个常数：它是 v2_920 的臂，夹爪是 EL05，并且把夹爪 +Z 装在了 Joint7 的转轴方向，与本机差 90°。
+
+### 这个 TCP 长什么样
+
+原点是闭合指尖最远端端面的中心，不随夹爪开合移动；开合由独立的 `gripper.pos` 表示。轴按约定：
+
+| TCP 的轴 | 右手，以及 `same-axes` 的左手 | `mirrored-v1` 的左手 |
+| --- | --- | --- |
+| +X | 指向指尖 | 指向指尖 |
+| +Y | 指向这只爪的左指 | 指向这只爪的右指 |
+| +Z | 指向腕相机 | 背向腕相机 |
+
+模型 home 姿态（腰 `0.66, 0, 0`，头 `0, 0`，左臂 `1.57, −1.13, −1.18, −1.57, −0.423, −0.147, 0.298`，右臂对称）下，正解得到：
+
+| 侧 | `left_tool` / `right_tool` 原点 (m) | TCP 原点 (m) |
+| --- | --- | --- |
+| 左 | (0.6255, 0.2386, 1.1232) | (0.8028, 0.2282, 1.0851) |
+| 右 | (0.6255, −0.2386, 1.1233) | (0.8028, −0.2283, 1.0851) |
+
+两种约定下 TCP 原点相同，只有左手的 +Y、+Z 反号。home 时右手 TCP 的 +X 基本朝前，+Z 基本朝上，与 `base_link` 相差不到 4°。
+
+### 和 UMI 背包版是同一套工具轴
+
+对照的是 TCP 系 C，也就是背包版 V1 写进 `tcp.*` 的那一套工具轴。手部帧 U（`left_tool` / `right_tool`）是逆解跟踪的中间帧。安装转角为 0 时，U 的轴与左右同轴的 TCP 重合；约定取 `mirrored-v1` 时，左手 TCP 再绕自身 +X 转 180°。
+
+背包版 V1 的规定见第 3 节。本机约定取 `mirrored-v1` 时，两边按夹爪本体对齐：
+
+| | 背包版 V1 | Gento-Skye，`mirrored-v1` |
+| --- | --- | --- |
+| 原点 | 闭合指尖最远端端面的中心 | 同一点。由 `left_tool` / `right_tool` 再偏 `(0.1783, 0, -0.0349)` m |
+| 右手 +X | 指向指尖 | 指向指尖 |
+| 右手 +Y | 指向这只爪的左指 | 指向这只爪的左指 |
+| 右手 +Z | 指向腕相机 | 指向腕相机 |
+| 左手 +X | 指向指尖 | 指向指尖 |
+| 左手 +Y | 指向这只爪的右指 | 指向这只爪的右指 |
+| 左手 +Z | 背向腕相机 | 背向腕相机 |
+| 左手相对右手 | 绕自身 +X 转 180° | 左手 `tool_T_tcp` 的旋转部分是 \(R_x(180^\circ)\) |
+| 位姿写在哪个系 | 本集 \(E_i\)，或录了头显之前的录制世界系 \(W_i\) | `base_link` |
+| 字段 | `tcp_frame_convention: mirrored-v1` | 采集默认 `TCP_CONVENTION=mirrored-v1`，写入 bag 目录的 `tcp_frame_convention.txt` |
+
+轴的物理方向按夹爪本体定义，与参考系无关。背包数据里的坐标数字和本机 `base_link` 里的坐标数字不必相同；同一只爪上，+X、+Y、+Z 指向同一侧指尖、同一侧手指、同一侧腕相机。路线 A 的相对动作 \(\Delta\mathbf T_k\) 用的就是这套轴，所以训练数据和本机 TCP 必须用同一种约定。
+
+home 姿态、约定 `mirrored-v1` 时，正解给出的 TCP 三轴在 `base_link` 里是：
+
+| 侧 | +X | +Y | +Z |
+| --- | --- | --- | --- |
+| 右 | (0.9982, 0.0565, −0.0180) | (−0.0564, 0.9984, 0.0075) | (0.0184, −0.0065, 0.9998) |
+| 左 | (0.9982, −0.0566, −0.0180) | (−0.0564, −0.9984, 0.0075) | (−0.0184, −0.0065, −0.9998) |
+
+右手是 X 前、Y 左、Z 上，左手是 X 前、Y 右、Z 下，+X 与 `base_link` 的前向相差约 3.4°，+Z 与竖直相差约 1.1°。这与背包版「夹爪平放、指尖朝前、腕相机朝上」时的轴规定相同：右手 Z 朝上，左手 Z 朝下。
+
+约定若取成 `same-axes`，右手仍与背包版相同，左手的 +Y、+Z 会与背包版相反。PC 版 0.1.6 才是左右同轴。用背包版 V1 数据重定向时，本机约定保持 `mirrored-v1`。
+
+### 核对到哪一步
+
+| 项 | 状态 |
+| --- | --- |
+| 沿工具轴 178.3 mm | 2026-12-13 量了 Link7 端面到闭合指尖最远端，得 221.3 mm，与模型一致 |
+| 侧向 34.9 mm | 只有模型值，没有量过 |
+| 安装转角 | 2026-12-11 用腕图加正解确认是 0°。四种装法能分清，几度以内的偏差分不出 |
+| 轴约定 | 约定取 `mirrored-v1` 时，本机 TCP 的工具轴与背包版 V1 相同。home 正解下，右手是 X 前、Y 左、Z 上，左手是 X 前、Y 右、Z 下 |
+| 真机运动 | 还没有做过「目标只绕 TCP 转、指尖原地不动」的检查。这一步能同时检验三个分量和安装转角 |
+
+### 用到重定向时
+
+路线 A 把策略输出的相对位姿 \(\Delta\mathbf T_j\) 接在当前 TCP 上，再换回手部帧交给逆解：
+
+$$
+{}^{B}\mathbf T_U^{\rm 目标}(j)
+={}^{B}\mathbf T_U(\text{当前})\;{}^{U}\mathbf T_C\;\Delta\mathbf T_j\;\bigl({}^{U}\mathbf T_C\bigr)^{-1}.
+$$
+
+\({}^{U}\mathbf T_C\) 的约定必须等于训练数据 `meta/info.json` 里的 `tcp_frame_convention`。填错不会报错，左手的横向、竖向和绕这两根轴的转动会反号。上机时让左手目标沿数据里的 TCP +Y 走几厘米：`mirrored-v1` 下指尖应朝右指一侧移动，`same-axes` 下朝左指一侧。
