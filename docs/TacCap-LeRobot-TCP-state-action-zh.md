@@ -2,7 +2,7 @@
 
 **Pico 测到追踪器，训练数据记录指尖 TCP。** 两者之间隔着一个固定的安装偏移。先按追踪器的朝向旋转这个偏移，再加上追踪器的位置，就得到指尖的位置。朝向则单独合成，再取旋转矩阵的前两列，写成 `tcp.r1` 到 `tcp.r6`。
 
-本文对照你给的七张截图，说明本地 PC 录制器 `xense-taccap-lerobot`（提交 `644fa4da`）的默认路径。截图称被跟踪设备为 *hand*；本项目读取装在主夹爪上的 **Pico motion tracker**。腕相机提供观测图像，这条代码路径没有用腕相机 SLAM 计算 TCP。
+本文按[千觉文档 v0.5.0](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/common/coordinates/)（页面 v0.1.4）写两条采集路径。PC 版是 [`xense-taccap-lerobot` 0.1.6](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/pc/recording/)，直接把 TCP 写入 LeRobot。背包版是 XTac UMI Collector 0.5.0：原始 XHE 只记追踪器，V1 导出才写成 TCP。腕相机提供观测图像，两条路径都不用腕相机 SLAM 计算 TCP。安装外参取当前主线 [`ee_transform.py`](https://github.com/XenseRobotics-AI/xense-taccap-lerobot/blob/main/src/lerobot/robots/taccap_gripper/ee_transform.py)。背包 Collector 不开源；背包侧能核对的是公开文档、XHE 字段和 V1 导出结果。PC 侧的换轴和右乘外参可以对照本机源码。
 
 ## 先读懂一个符号：谁在谁的坐标系里？
 
@@ -37,13 +37,43 @@ $$
 {}^{A}\mathbf T_B\,{}^{B}\mathbf T_C={}^{A}\mathbf T_C.
 $$
 
-## 1 · 一次 XR 会话怎样建立世界系？
+## 1 · 世界坐标系怎样定义？
 
-让头显朝机器人的正前方，再启动 **XTac UMI XR**。启动瞬间确定世界系 W：原点在当时的头显位置，+X 水平向前、+Y 向左、+Z 向上。想重复原点要固定站位，想重复轴向要固定朝向。之后人走动、转头，世界系不跟着动。PC 采集期间尽量不要在集间重启 XR；重启后视为新会话。[设备坐标说明](./XTac-UMI-G1-Docs/docs/common/coordinates.md) · [启动操作](./XTac-UMI-G1-Docs/docs/common/pico4.md#pico-frame)
+两边对外公布的世界轴相同：右手系，重力对齐，+X 前、+Y 左、+Z 上。差别在**什么时候建系**，以及训练文件里最终用哪一套原点。[坐标系](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/common/coordinates/) · [启动与坐标系对齐](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/common/pico4/)
+
+| 轴 | 公布的世界系 |
+| --- | --- |
+| 原点 | 建立或重置那一刻的头显位置 |
+| +X | 头显前向，沿前部相机安装面法线 |
+| +Y | 左 |
+| +Z | 上，重力对齐 |
+
+### PC 版：XR 启动时冻结
+
+让头显朝机器人的正前方，再启动 **XTac UMI XR**。启动瞬间确定会话世界系 W：原点在当时的头显位置。之后人走动、转头，世界系不跟着动。想重复轴向要固定启动朝向。同一数据集里不要重启 XR；重启后原点和方向都会变，数据里看不出异常，之后的数据当作新会话。
+
+PC 录制器 0.1.6 把 `tcp.*` 和 `head.*` 直接写在这套 W 里。开新一集不重设原点。
+
+### 背包版：每次开录重置
+
+按下开始录制后，背包让头显以这一帧为准，按重力方向重置世界坐标系。重置失败会拒绝开录。之后人转头、走动，这套系不跟着动。下一条录制再重置一次，所以每条录制各有自己的 \(W_i\)，彼此不保证相同。采集期间重启 XTac UMI XR 不影响已经按条重置过的数据。开录时面朝作业区正前方，那一刻头显的水平朝向就是这条录制的前向。
+
+重置后，Pico 只把朝向和高度归零，水平位置仍可能残留几厘米到几十厘米。原始记录里，第 0 帧头显不一定正好在 `(0, 0, 0)`。
+
+背包的世界系分两层，读文件时先看手里是哪一种：
+
+| 文件 | 参考系 |
+| --- | --- |
+| 原始 XHE、回放、实时视图 | 这条录制自己的 \(W_i\) |
+| Collector 0.4.6 起的 V1 导出，且录了头显 | 第 i 集导出系 Eᵢ，见第 2 节 |
+| 「双爪」模式，无头显位姿 | 导出不做 Eᵢ 变换，沿用 \(W_i\) |
+| Collector 0.4.6 之前的导出 | 会话世界系。TacVerse 样例 Collector 0.3.16 属于这一行 |
 
 ![启动时建立世界系，之后头显可以移动](./figures/taccap-pose/world-frame-v2.png)
 
-**截图的 Stage 就是 W 吗？** 不能仅凭名称等同。截图用 S 表示设备跟踪参考系。本地 PC 程序按序列号读取原始位姿，将四元数顺序从 `xyzw` 重排成 `wxyz`，并默认把原始轴映射为前、左、上。对位置，这一步是 (x, y, z) → (−z, −x, y)；对完整位姿，代码同时转换参考轴和设备本体轴：
+### Pico 原始轴怎样换到世界系
+
+Pico SDK 的原始轴是 X 右、Y 上、Z 朝向使用者。PC 录制器按序列号读取原始位姿，将四元数顺序从 `xyzw` 重排成 `wxyz`，再把原始轴映射为前、左、上。对位置，这一步是 (x, y, z) → (−z, −x, y)；对完整位姿，代码同时转换参考轴和设备本体轴：
 
 $$
 \mathbf G_3 =
@@ -54,37 +84,58 @@ $$
 {}^{W}\mathbf T_T(k)=\mathbf G_4\,\mathbf T_{\rm raw}(k)\,\mathbf G_4^{-1}.
 $$
 
-这是软件的轴约定转换，不是基座标定。已经读取导出的 `tcp.*` 时不要再转换一次。检查设备绑定时，一次只动一只手，核对序列号与左右标签。[追踪器读取与换轴代码](./xense-taccap-lerobot/src/lerobot/teleoperators/pico4/tracker.py)
+头显位姿用同一套 \(G\)。这是软件的轴约定转换，不是基座标定。已经读取导出的 `tcp.*` 时不要再转换一次。[追踪器读取与换轴代码](./xense-taccap-lerobot/src/lerobot/teleoperators/pico4/tracker.py) · [头显位姿](./xense-taccap-lerobot/src/lerobot/robots/taccap_gripper/common.py)
+
+背包 XHE 写明：唯一的坐标变换是把头显 SDK 的坐标轴换到 `world`。公开文档给出的 `world` 轴约定与上表相同。Collector 内部是否使用与 PC 相同的 \(G\)，公开源码里看不到。XHE 里的 `/pose/{left,right}/tracker` 和 `/pose/head` 已经在 `world` 下，读 XHE 时不要再套一次 PC 的 \(G\)。
+
+检查设备绑定时，一次只动一只手，核对序列号与左右标签。
 
 ## 2 · 每集参考系：同一 TCP 为什么会有另一组坐标？
 
 | 采集或导出方式 | 位姿参考系 |
 | --- | --- |
-| PC 录制器默认路径 | 保留会话世界系 W，开始新一集不重设原点。 |
-| 背包版 Collector 0.4.6 起，记录头显位姿 | 第 i 集使用固定系 Eᵢ：原点取开录时头显位置，+X 沿当时的水平朝向，+Z 仍向上。挂脖时以胸前设备为准。 |
-| 背包版“双爪”模式，无头显位姿 | 不做上述变换，沿用录制世界系。 |
+| PC 版 0.1.6 | 保留会话世界系 W。XR 启动时冻结，开始新一集不重设原点。 |
+| 背包版原始 XHE、回放、实时视图 | 这条录制自己的 \(W_i\)。 |
+| 背包版 Collector 0.4.6 起的 V1 导出，且录了头显 | 第 i 集使用固定系 Eᵢ：原点取第 0 帧头显位置，+X 沿当时的水平朝向，+Z 仍向上。挂脖时以胸前设备为准。 |
+| 背包版“双爪”模式，无头显位姿 | 导出不做 Eᵢ 变换，沿用录制世界系。 |
 
-**一集是一次 episode，不是一只相机或一个 MP4。** 同一集的左右手和头显共用一个锚点。开录时让头显朝作业区正前方；之后转头，Eᵢ 不跟着转。背包原始录制、实时回放仍用 W；导出锚点见 `meta/xumi_collection_devices.json`。[背包导出原点定义](./XTac-UMI-G1-Docs/docs/common/coordinates.md#episode-origin)
+**一集是一次 episode，不是一只相机或一个 MP4。** 同一集的左右手和头显共用一个锚点。开录时让头显朝作业区正前方；之后转头，Eᵢ 不跟着转。背包原始录制、实时回放仍用这条录制的世界系；V1 导出的锚点见 `meta/xumi_collection_devices.json`。[导出原点](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/common/coordinates/) · [XHE 里实际写下的坐标系](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/backpack/xhe-format/)
+
+### 第 0 帧头显是什么
+
+第 0 帧是**这一条录制刚开始时的第一帧**，发生在开录重置世界系之后。这一帧的头显位姿就是本集锚点：
+
+| 量 | 含义 |
+| --- | --- |
+| 位置 \(\mathbf h_i\) | 头显当时在哪。戴头时在头上，挂脖时在胸前 |
+| 偏航 \(\psi_i\) | 头显当时的水平朝向。开录时面朝作业区，这个方向就是本条的前方 |
+| 俯仰、侧倾 | 头显当时有没有低头、歪头。导出时保留 |
+
+「先平移到第 0 帧头显」，就是把这一条里所有位姿都减去 \(\mathbf h_i\)。减完之后，第 0 帧头显的位置变成原点。再绕竖直轴转掉 \(\psi_i\)，第 0 帧头显的水平朝向变成 +X。双手在第 0 帧通常不在原点。原点是头显，手在头显前下方。
+
+它不是 XR 启动时的头显，也不是房间里的固定点、桌子或机器人基座。
+
+V1 导出的 LeRobot 与训练 MCAP 才使用 Eᵢ。先平移到第 0 帧头显，再绕竖直轴转到当时的水平朝向，重置时残留的水平位置就进不了训练集。只去掉平移和偏航，俯仰、侧倾保留。0.4.3 及更早的导出用另一套原点，和当前 V1 导出分开训练。PC 版 0.1.6 的 `tcp.*` 留在会话世界系 W。
 
 ![同一个 TCP 分别在世界系和本集初始头显系中表达](./figures/taccap-pose/episode-frame-v2.png)
 
-**第 0 帧：确定本集原点和朝向。** 用头显在世界系中的位置作为第 i 集的原点，用它的初始偏航角 ψᵢ 确定本集水平朝向：
+**第 0 帧：确定本集原点和朝向。** 用头显在录制世界系中的位置作为第 i 集的原点，用它的初始偏航角 ψᵢ 确定本集水平朝向：
 
 $$
 \begin{aligned}
-\mathbf h_i &= {}^{W}\mathbf p_H(0), \\
-\mathbf Q_i &= R_z(\psi_i) = {}^{W}\mathbf R_{E_i}.
+\mathbf h_i &= {}^{W_i}\mathbf p_H(0), \\
+\mathbf Q_i &= R_z(\psi_i) = {}^{W_i}\mathbf R_{E_i}.
 \end{aligned}
 $$
 
-**第 k 帧：导出 TCP 位姿。** 位置先减去本集原点，再换到本集坐标轴；朝向只需换轴：
+**第 k 帧：导出 TCP 位姿。** 位置先减去本集原点，再换到本集坐标轴；朝向只需换轴。头显位姿用同一锚点：
 
 $$
 \begin{aligned}
 {}^{E_i}\mathbf p_C(k)
- &= \mathbf Q_i^\top\bigl({}^{W}\mathbf p_C(k)-\mathbf h_i\bigr),\\
+ &= \mathbf Q_i^\top\bigl({}^{W_i}\mathbf p_C(k)-\mathbf h_i\bigr),\\
 {}^{E_i}\mathbf R_C(k)
- &= \mathbf Q_i^\top\,{}^{W}\mathbf R_C(k).
+ &= \mathbf Q_i^\top\,{}^{W_i}\mathbf R_C(k).
 \end{aligned}
 $$
 
@@ -92,7 +143,114 @@ $$
 
 例如头显初始位置为 (1, 2, 1.5) m，初始偏航为 +90°；TCP 世界坐标是 (1, 2.4, 1.2) m。导出后得到 (0.4, 0, −0.3) m，即**初始头显前方 40 cm、下方 30 cm**。第 0 帧头显的位置和偏航归零，俯仰、侧倾保留；双手位置通常不为零。自行转换 PC 数据时，整集 state 和 action 使用同一锚点；仅凭 TCP 轨迹不能反推出缺失的初始头显位姿。
 
+### 每条世界系不同，一致性从哪来
+
+背包不保证「第 3 条和第 8 条的 `tcp.x = 0.30` 对应房间里同一个点」。它保证的是：V1 导出后，每条数据里的坐标说的是同一件事。
+
+每条都做上面那套刚体变换之后：
+
+- `tcp.x` 表示相对开录时头显的前方距离
+- `tcp.y` 表示左右
+- `tcp.z` 表示相对开录时头显的高度
+- +X 表示开录时面朝的方向
+
+第 3 条和第 8 条即使站位不同、XR 重启过、原始原点不同，导出后的 `0.30 m` 都表示「开录头显前方 30 cm」。这就是「同一数据集里每条的起点一致」。双手间距、相对姿态不变。
+
+录头显画面的模式，开录前还会检查双手是否在头显前下方的范围里，见第 2.1 节。相对 TCP 运动不依赖世界系：
+
+$$
+\Delta\mathbf T(k)=\bigl({}^{A}\mathbf T_C(k)\bigr)^{-1}\,{}^{A}\mathbf T_C(k+1)
+$$
+
+在 \(W_i\) 和 Eᵢ 里结果相同。
+
+导出变换对齐的是参考系含义。人离桌子远近、头显高度、开录时低头或歪头，仍会留在数据里。原始 XHE 的各条 \(W_i\) 不能直接把绝对坐标放在一起比。跨条比较绝对坐标时，用 V1 导出后的数据。
+
+## 2.1 · 挂脖与戴头
+
+背包版在新建项目时选「头显佩戴方式」：戴头（默认）或挂脖。只有「双爪 + 头显双目」和「双爪 + 头显右单目」能选。项目建完冻结，选错只能新建项目。一个数据集只能用一种佩戴方式，混在一起导出会报错。[选项目与任务](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/backpack/monitor-record/) · [系统设置](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/backpack/system/)
+
+PC 版 0.1.6 没有挂脖分支。头显戴在头上还是挂在胸前，录制器都只读当时的头显位姿，写成 `head.*`。没有 `headset_mount` 字段，也没有按佩戴方式切换的开录范围。
+
+| 项目 | 戴头 | 挂脖 |
+| --- | --- | --- |
+| 头显在哪 | 头上 | 胸前 |
+| `head.*` | 头上那台头显 | 胸前那台头显 |
+| 头显图像 | 第一视角 | 胸前视角 |
+| 录制世界系原点 | 开录重置时的头上位置 | 开录重置时的胸前位置 |
+| V1 导出原点 | 第 0 帧头上位置 | 第 0 帧胸前位置 |
+| `meta/info.json` 的 `headset_mount` | `head` | `neck` |
+| 开录初始范围 | 头显前下方，Z 为 −0.70 ~ −0.30 m | 胸前前下方，Z 为 −0.70 ~ −0.10 m |
+| 追踪视野 | 头显视野较高，夹爪追踪器较容易留在视野里 | 视野更低，手臂更容易挡住夹爪顶部的追踪器 |
+
+挂脖时，双手相对胸前原点会高出约 5–20 cm，所以开录检查把 Z 上限放到 −0.10 m，左右也放宽到 0.50 m。范围以开录时刻的头显为原点，单位米，与导出原点相同。右手取左手沿左右方向的镜像。
+
+| 佩戴方式 | 前（X） | 左手向左（Y），右手取相反数 | 上（Z） |
+| --- | --- | --- | --- |
+| 戴头 | 0.10 ~ 0.50 | 0.05 ~ 0.40 | −0.70 ~ −0.30 |
+| 挂脖 | 0.10 ~ 0.50 | 0.05 ~ 0.50 | −0.70 ~ −0.10 |
+
+开录检查最多等 1.5 秒，连续约 3 帧都在范围内才通过。开录之后怎么动不受这道检查限制。导出时会对每条前 3 帧再算一次，越界只提示编号。位姿视图可打开「开录包围盒」：绿在内、橙越界、灰表示该手暂无位姿。PC 版没有这道检查，也没有这个框。
+
+「双爪」模式不录头显画面，也不做 Eᵢ 变换。佩戴方式对这一档没有导出原点上的作用。
+
+读背包 V1 数据时，先看 `meta/info.json` 的 `headset_mount`。XHE 的 `xhe.capture` 也可以带 `headset_mount`。0.4.6 之前的旧项目在系统页显示「戴头（旧项目未指定）」。0.4.6 起的导出不要和 0.4.3 及更早的数据混用：位姿原点和左手 TCP 约定都变了。
+
+挂脖和戴头用同一套 TCP 公式。差别在头显参考点和开录范围，不在追踪器到 TCP 的安装外参。
+
 ## 3 · 从追踪器算 TCP：旋转偏移，再加位置
+
+两边算 TCP 的几何关系相同：先有追踪器位姿，再右乘固定安装外参。差别在**什么时候算、写进哪一种文件、落在哪一套参考系**。
+
+### PC 版 0.1.6：录制时就算好 TCP
+
+每一帧按这个顺序：
+
+1. 读 Pico 原始追踪器位姿，四元数从 `xyzw` 重排成 `wxyz`。
+2. 用第 1 节的 \(G\) 换到会话世界系 W。
+3. 右乘该侧 tracker→TCP 外参，得到 TCP。
+4. 把位置和 6-D 旋转写成 `tcp.*`，直接落进 LeRobot。
+
+$$
+{}^{W}\mathbf T_C(k)
+=
+\mathbf G_4\,\mathbf T_{\rm raw}(k)\,\mathbf G_4^{-1}
+\;
+{}^{T}\mathbf T_C .
+$$
+
+头显位姿走同一套 \(G\)，写成 `head.*`，与 `tcp.*` 同在 W 里。PC 不在开新一集时重设原点，也不把 TCP 换到第 0 帧头显系。左右手 TCP 轴相同，见下文。
+
+### 背包版 Collector 0.5.0：原始文件不算 TCP，V1 导出才算
+
+原始 `.xhe.mcap` 只记设备给出的量。位姿话题是：
+
+| 话题 | 内容 |
+| --- | --- |
+| `/pose/{left,right}/tracker` | 追踪器本体在本条 \(W_i\) 下的位姿，不是 TCP |
+| `/pose/head` | 头显在本条 \(W_i\) 下的位姿。录头显的模式才有 |
+| `/tf_static` | 录制开始时写一条。`{left,right}_tracker` → `{left,right}_tcp` 是这台夹爪当时的安装外参 |
+
+要从 XHE 自己算 TCP，用与 PC 相同的右乘：
+
+$$
+{}^{W_i}\mathbf T_C(k)
+=
+{}^{W_i}\mathbf T_T(k)
+\;
+{}^{T}\mathbf T_C .
+$$
+
+这里的 \({}^{T}\mathbf T_C\) 以该条 `/tf_static` 为准。XHE 已经在 `world` 下，不要再乘 PC 的 \(G\)。
+
+V1 导出的 LeRobot 和训练 MCAP 才写出 `tcp.*`。导出时：
+
+1. 用追踪器位姿和安装外参得到录制世界系里的 TCP。
+2. 若本条录了头显，且 Collector 为 0.4.6 或更高，再按第 2 节换到 Eᵢ。挂脖时，第 0 帧头显是胸前那台设备。
+3. 「双爪」模式没有头显位姿，停在录制世界系。
+4. 左手 TCP 改成 `mirrored-v1`，见下文。
+
+所以同一条示范，XHE 里看到的是追踪器，V1 导出里看到的才是指尖。训练若读 V1 的 `tcp.*`，不要再乘一次 `/tf_static`。
 
 对照截图 1、3、4。取 A = S 可读截图，取 A = W 可读本地 PC 默认输出；**安装外参必须和追踪器位姿采用相同的追踪器本体轴约定**。TCP 原点取夹指闭合时两指尖最远端顶面的中心。
 
@@ -126,14 +284,26 @@ $$
 
 ![同一段固定安装偏移，转动前后在世界系中的分量不同](./figures/taccap-pose/tracker-offset-v2.png)
 
-**实际外参从哪里来？** 本地 PC 代码对左右手分别使用 SolidWorks 装配体中 *Tracker frame* 与 *EE frame* 的测量。下表为内置平移的近似值；复现录制时要用完整精度、配套旋转四元数以及当时的配置覆盖值。支架重装、松动后，原标定需要重新核对。
+**PC 版 0.1.6 的安装外参。** 当前主线对左右手分别读取 SolidWorks 装配体里 *Tracker frame* 与 *EE frame* 的测量，再右乘到追踪器位姿上。平移单位为米，四元数标量在前 (w, x, y, z)。两只手各自实测：绕 XZ 平面镜像后旋转只差 0.03°，平移差 1.27 mm，所以不能由一只推出另一只。下表是内置值；`--robot.{left,right}_tracker_to_ee_pos` 和 `_quat` 可以覆盖。支架重装或装配坐标系重画之后要重新核对。硬件上已确认这组数直接使用，不必再乘换轴矩阵 G。
 
-| 手持端 | X 分量（m） | Y 分量（m） | Z 分量（m） |
-| --- | ---: | ---: | ---: |
-| 左手 | −0.16077 | −0.10586 | +0.02490 |
-| 右手 | −0.16193 | +0.10611 | +0.02532 |
+| 手持端 | 平移 (m) | 四元数 (w, x, y, z) |
+| --- | --- | --- |
+| 左手 | (−0.160768654, −0.105859381, +0.024897320) | (0.136862131, −0.378705573, 0.913588080, −0.056636271) |
+| 右手 | (−0.161933698, +0.106110099, +0.025322636) | (0.136839046, +0.378463784, 0.913688271, +0.056692009) |
 
-[左右手 CAD 标定值及覆盖配置](./xense-taccap-lerobot/src/lerobot/robots/taccap_gripper/ee_transform.py)。这些是手持主夹爪的标定，不能直接套到机械臂上的从夹爪。
+这是主夹爪（序列号末位 `m`）的标定。从夹爪指尖大约再向外 21 mm，不能把这组数套到机械臂上的从夹爪。
+
+**PC 版落盘的工具轴，左右相同。** 夹爪平放、指尖朝前、腕相机朝上时，Rerun `/world` 里的 TCP 三轴是 X 前、Y 左、Z 上。写到夹爪本体上：
+
+| TCP 的轴 | 左手 | 右手 |
+| --- | --- | --- |
+| +X | 指向指尖 | 指向指尖 |
+| +Y | 指向这只爪的左指 | 指向这只爪的左指 |
+| +Z | 指向腕相机 | 指向腕相机 |
+
+`meta/info.json` 的 `collection_stack` 为 `xense-taccap-lerobot`。0.1.6 的 `tcp.*` 使用上表这一套轴，左右手相同。
+
+**背包版 V1 导出的工具轴是 `mirrored-v1`。** [导出说明](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/backpack/projects-export/)规定：右手与上表相同；左手是上表绕自身 +X 转 180°。+X 仍指向指尖，+Y 改为指向这只爪的右指，+Z 改为背向腕相机。落到数字上，左手的 `r1..r3` 不变，`r4..r6` 整体反号，state 和 action 一起改。`meta/info.json` 写 `tcp_frame_convention: mirrored-v1`、`collection_stack: taccap-collector`，以及 `headset_mount`（`head` 或 `neck`，一个数据集只能有一种）。例如 [Xense/xtac-umi-g1-pick-place-new-261211](https://huggingface.co/datasets/Xense/xtac-umi-g1-pick-place-new-261211)。0.4.3 及更早导出的左手轴和原点都不同，合并前先看这两个字段。原始 XHE 的 `/tf_static` 保存的是录制开始时的 tracker→TCP 标定；`mirrored-v1` 出现在导出后的 `tcp.*` 里。挂脖不改变这套左手轴，只改变头显参考点，见第 2.1 节。
 
 **用 URDF 独立推导。** 打开[右手主夹爪 URDF](./XTac-UMI-Description/ros/taccap_master_description/urdf/taccap_g1_master_right.urdf)，找壳体根帧 L（`right_base_link`）、追踪器部件帧 P（`right_pico_link`）和末端帧 F（`right_eef_link`）。读两个 **fixed joint** 的 `origin xyz/rpy`，不要读网格的 visual origin。平移单位为米，角度单位为弧度。关节旋转的组合顺序，以及可用于核对的右手 EEF 位置如下：
 
@@ -220,10 +390,10 @@ $$
 \end{aligned}
 $$
 
-若数据已换到每集系，需接回对应的会话世界：
+若数据已换到每集系，需接回对应的录制世界。背包 V1 的每条录制各有自己的 \(W_i\)，不能拿另一条的锚点来接：
 
 $$
-{}^{B}\mathbf T_C(k)={}^{B}\mathbf T_W\,{}^{W}\mathbf T_{E_i}\,{}^{E_i}\mathbf T_C(k).
+{}^{B}\mathbf T_C(k)={}^{B}\mathbf T_{W_i}\,{}^{W_i}\mathbf T_{E_i}\,{}^{E_i}\mathbf T_C(k).
 $$
 
 头显启动时与机器人同朝向不能替代基座标定。上述公式还假定采集端和部署端的 TCP 定义一致。
@@ -252,6 +422,9 @@ $$
 
 - **训练绝对位姿策略：** 直接用同一行的 action，不再向后移一帧，不重复乘安装外参。
 - **训练增量策略：** 只在同一集内配相邻位姿。局部旋转增量是当前旋转矩阵的转置乘下一旋转矩阵，不能用六个 r 逐项相减。
-- **读向量：** `tcp.x/y/z` 单位为米；`gripper.pos` 是独立开度（0 闭合、1 张开）。双手字段有 `left_` 和 `right_` 前缀，启用头显后还可能有 `head.*`。按 `meta/info.json` 的字段名和顺序读取，不要假定开度总是整个 action 的最后一维。
+- **读向量：** `tcp.x/y/z` 单位为米；`gripper.pos` 是独立开度（0 闭合、1 张开）。双手字段有 `left_` 和 `right_` 前缀。PC 版 0.1.3 起头显位姿字段是 `head.*`，图像键是 `head_left` / `head_right`。背包版 V1 带头显时同样是这 9 个数，state 和 action 都是 29 维；双爪模式是 20 维。按 `meta/info.json` 的字段名和顺序读取。
+- **先分清左手轴。** PC 版 0.1.6 左右同轴。背包版当前 V1 导出是 `mirrored-v1`，左手 `r4..r6` 已经反号。把两边放进同一个相对动作标签之前，先把其中一边的左手 `r4..r6` 取负，使 +Y、+Z 指向同一侧手指和同一侧腕相机。取负只改左手，右手保持原样。
+- **先分清参考系。** PC 的 `tcp.*` 在会话世界系 W。背包 V1 且录了头显时，`tcp.*` 在本集 Eᵢ。背包「双爪」模式和原始 XHE 在本条 \(W_i\)。挂脖数据的 Eᵢ 原点在胸前，不要和戴头数据混进同一个绝对位姿训练集。
+- **相对动作可以跨系。** 只要同一集内的相邻位姿用同一套固定参考系，局部增量 \(\Delta\mathbf T_k\) 在 W、\(W_i\)、Eᵢ 里相同。
 
-[录制器时间配对](./xense-taccap-lerobot/src/lerobot/scripts/lerobot_record.py) · [夹爪动作字段](./xense-taccap-lerobot/src/lerobot/robots/taccap_gripper/taccap_gripper.py) · [每帧记录内容](./XTac-UMI-G1-Docs/docs/pc/recording.md#53)。对历史 TacVerse 或 OXT 转换数据，应另核实采集版本、坐标约定及时间配对。
+[PC 每帧记录](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/pc/recording/) · [背包版导出](https://xenserobotics-ai.github.io/xtac-umi-g1-docs/v0.5.0/backpack/projects-export/) · [录制器时间配对](./xense-taccap-lerobot/src/lerobot/scripts/lerobot_record.py) · [夹爪动作字段](./xense-taccap-lerobot/src/lerobot/robots/taccap_gripper/taccap_gripper.py)。历史 TacVerse 或 0.4.3 以前的背包导出，另核实 `tcp_frame_convention`、`headset_mount` 和导出原点。
