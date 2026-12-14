@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="taccap_g1_slave_rs00">
+  <!-- side is required: side:=left or side:=right. -->
+  <xacro:arg name="side" default=""/>
+  <xacro:arg name="prefix" default=""/>
+  <xacro:arg name="with_mount" default="false"/>
+  <xacro:arg name="mesh_root" default="package://taccap_slave_rs00_description/meshes"/>
+  <xacro:include filename="taccap_g1_slave_rs00_macro.xacro"/>
+  <xacro:taccap_g1_slave_rs00 side="$(arg side)" prefix="$(arg prefix)" with_mount="$(arg with_mount)" mesh_root="$(arg mesh_root)"/>
+</robot>

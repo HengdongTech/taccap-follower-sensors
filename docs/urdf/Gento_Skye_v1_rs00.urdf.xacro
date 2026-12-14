@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="Gento_Skye_v1_rs00">
+  <xacro:include filename="$(find marvin_description)/urdf/Gento_Skye_v1/Gento_Skye_v1.urdf"/>
+  <xacro:include filename="$(find taccap_slave_rs00_description)/urdf/taccap_g1_slave_rs00_macro.xacro"/>
+
+  <xacro:macro name="skye_follower" params="side arm tool_roll tcp_roll">
+    <xacro:taccap_g1_slave_rs00 side="${side}" prefix="${side}_" with_mount="true"/>
+    <!-- Skye flange is at 88 mm, the Link7 end face at 95 mm.
+         Mount +Z follows flange +Z; mount +X (finger offset) points along -Z_tool.
+         The pi here converts model axes. The adapter's own 12 mm is in the macro. -->
+    <joint name="${side}_mount_to_flange" type="fixed">
+      <parent link="flange_${arm}"/>
+      <child link="${side}_taccap_mount_link"/>
+      <origin xyz="0 0 0.007" rpy="0 0 ${pi}"/>
+    </joint>
+
+    <!-- Reference frames only: Skye v1 MJCF tool body, then retarget.py mirrored-v1.
+         The CAD's taccap_eef_link remains independent of these runtime frames. -->
+    <link name="${side}_tool"/>
+    <joint name="${side}_tool_joint" type="fixed">
+      <parent link="flange_${arm}"/>
+      <child link="${side}_tool"/>
+      <origin xyz="0 0 0.05" rpy="${tool_roll} -1.57 0"/>
+    </joint>
+    <link name="${side}_tcp"/>
+    <joint name="${side}_tcp_joint" type="fixed">
+      <parent link="${side}_tool"/>
+      <child link="${side}_tcp"/>
+      <origin xyz="0.1783 0 -0.0349" rpy="${tcp_roll} 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:skye_follower side="left" arm="L" tool_roll="3.14" tcp_roll="${pi}"/>
+  <xacro:skye_follower side="right" arm="R" tool_roll="-3.14" tcp_roll="0"/>
+</robot>

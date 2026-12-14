@@ -21,20 +21,20 @@
 
 ## 夹爪描述
 
-机器人描述来自 [XenseRobotics-AI/xtac-umi-description](https://github.com/XenseRobotics-AI/xtac-umi-description)。最新 GitHub Release 是 **v0.3.0**（`f7e8904`，2026-11-30）。工作区里的源码是这份检出，路径 `/home/nvidia/taccap_ws/src/XTac-UMI-Description`。`main` 比这个标签多一个 CI 提交（`a4ba723`，2026-12-01，只改 wheel 路径）。
+[Skye v1 整机模型](./urdf/Gento_Skye_v1_rs00.urdf) 使用 [Xense v0.4.1](https://github.com/XenseRobotics-AI/xtac-umi-description/releases/tag/v0.4.1)（`832d5f2`，2026-12-14）。[本地快照](./XTac-UMI-Description/UPSTREAM.txt) 包含完整 RS00 从夹爪包及供查阅的主夹爪 URDF。下面路径相对 `./XTac-UMI-Description/`，`<side>` 取 `left` 或 `right`，按机器人自身的左右臂选。
 
 从夹爪（slave，装在机械臂末端）和主夹爪（master）的模型：
 
 | 角色 | URDF |
 |---|---|
-| 从夹爪，无法兰 | `ros/taccap_slave_description/urdf/taccap_g1_slave.urdf` |
-| 从夹爪，带法兰 | `ros/taccap_slave_description/urdf/taccap_g1_slave_with_mount.urdf` |
+| RS00 从夹爪，无转接座 | `ros/taccap_slave_rs00_description/urdf/taccap_g1_slave_rs00_<side>.urdf` |
+| RS00 从夹爪，带转接座 | `ros/taccap_slave_rs00_description/urdf/taccap_g1_slave_rs00_<side>_with_mount.urdf` |
 | 主夹爪，左 | `ros/taccap_master_description/urdf/taccap_g1_master_left.urdf` |
 | 主夹爪，右 | `ros/taccap_master_description/urdf/taccap_g1_master_right.urdf` |
 
 v0.3.0 去掉了主夹爪上的 `<side>_pico_link` 和 `<side>_pico_joint`。PICO 追踪器网格改挂在 `<side>_tracker_link`，这个坐标系与 TacCap-Gripper SDK 内置的 tracker → 末端外参一致。
 
-这份检出已按当前从夹爪改过。电机是 RobStride RS00，手指关节力矩上限是持续堵转 **3.6 N·m**（额定 5.0 N·m，峰值 14.0 N·m）。关节和执行器行程改成电机轴全开 **1.163457 rad**（66.661175745°），取左爪 `TCGU01A46A0005s` 的标定；右爪 `TCGU01A46A0006s` 实测 1.176116 rad，共享模型用较小值，指令打到上限时仍在两只固件夹持范围内。上游 CAD 手指铰链 0.5047 rad 不再当作电机目标。原先 v0.2.0 的源码和 install 里的 EL05 1.1 N·m 描述已删除。
+**区分模型铰链与电机轴。** 新版 RS00 模型的手指铰链全开为 0.5047 rad，不能用作电机目标。旧目录 `/home/nvidia/taccap_ws/src/XTac-UMI-Description` 的 v0.3.0 曾按 RS00 电机修改参数，但仍是 EL05 几何，未用于新版整机。旧修改记录的持续堵转力矩为 **3.6 N·m**（额定 5.0 N·m，峰值 14.0 N·m），电机轴全开取左爪 `TCGU01A46A0005s` 的 **1.163457 rad**（66.661175745°）；右爪 `TCGU01A46A0006s` 实测 1.176116 rad。这些本机标定值没有写入官方模型。
 
 重新读取：
 

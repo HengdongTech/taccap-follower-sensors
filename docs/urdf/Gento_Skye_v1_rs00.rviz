@@ -1,0 +1,52 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Global Options:
+    Fixed Frame: base_link
+    Background Color: 43; 53; 65
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Ground
+      Cell Size: 0.2
+      Value: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: Skye v1 + RS00
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+      Value: true
+    - Class: rviz_default_plugins/TF
+      Name: Tool and TCP axes
+      Frames:
+        All Enabled: false
+        left_tool:
+          Value: true
+        right_tool:
+          Value: true
+        left_tcp:
+          Value: true
+        right_tcp:
+          Value: true
+      Marker Scale: 0.12
+      Show Arrows: false
+      Show Names: false
+      Value: false
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 2.6
+      Focal Point:
+        X: 0.23
+        Y: 0
+        Z: 0.8
+      Pitch: 0.31
+      Yaw: 5.48
+Window Geometry:
+  Height: 900
+  Width: 1280

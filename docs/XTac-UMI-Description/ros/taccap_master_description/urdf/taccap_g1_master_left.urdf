@@ -1,0 +1,208 @@
+<?xml version="1.0"?>
+<robot name="taccap_g1_master_left">
+  <!-- Root on the shell rear outer surface (centre on the tool axis), 23.5 mm above the higher fingertip holding plane; +Z tool axis, +Y left finger. All link frames share these axes; meshes keep their native CAD frame via visual origins (finger hinges along +X). EEF: centre of the closed fingertips' most distal face (mesh-derived, shared with the slave). -->
+  <!-- Appearance follows the physical gripper: light shell,
+       light-grey finger bodies, black frame strip and screws, yellow only on the fingertips.
+       One material per visual, so the face partition in config/appearance.json is shipped as
+       separate mesh parts. -->
+  <material name="left_silver">
+    <color rgba="0.82 0.81 0.79 1" />
+  </material>
+  <material name="left_cover">
+    <color rgba="0.65 0.7 0.71 1" />
+  </material>
+  <material name="left_black">
+    <color rgba="0.018 0.02 0.022 1" />
+  </material>
+  <material name="left_yellow">
+    <color rgba="0.95 0.72 0.07 1" />
+  </material>
+  <!-- Fisheye cover glass: dark mirror, slightly transparent. -->
+  <material name="left_lens">
+    <color rgba="0.05 0.055 0.06 0.62" />
+  </material>
+  <link name="left_base_link">
+    <visual name="left_body_visual_silver">
+      <origin xyz="0.02065 0 0.024785" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/base_link__silver.STL" />
+      </geometry>
+      <material name="left_silver" />
+    </visual>
+    <visual name="left_body_visual_cover">
+      <origin xyz="0.02065 0 0.024785" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/base_link__cover.STL" />
+      </geometry>
+      <material name="left_cover" />
+    </visual>
+    <visual name="left_body_visual_black">
+      <origin xyz="0.02065 0 0.024785" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/base_link__black.STL" />
+      </geometry>
+      <material name="left_black" />
+    </visual>
+    <visual name="left_body_visual_yellow">
+      <origin xyz="0.02065 0 0.024785" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/base_link__yellow.STL" />
+      </geometry>
+      <material name="left_yellow" />
+    </visual>
+    <visual name="left_body_visual_lens">
+      <origin xyz="0.02065 0 0.024785" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/base_link__lens.STL" />
+      </geometry>
+      <material name="left_lens" />
+    </visual>
+    <visual name="left_body_aux_visual">
+      <origin xyz="0.0364999715519367 0 0.189421788170065" rpy="1.5707963267948966 0 -1.5707963267948966" />
+      <geometry>
+        <mesh filename="../meshes/left/link4.STL" />
+      </geometry>
+      <material name="left_silver" />
+    </visual>
+  </link>
+  <link name="left_right_link">
+    <visual name="left_right_link_visual_cover">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link1__cover.STL" />
+      </geometry>
+      <material name="left_cover" />
+    </visual>
+    <visual name="left_right_link_visual_black">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link1__black.STL" />
+      </geometry>
+      <material name="left_black" />
+    </visual>
+    <visual name="left_right_link_visual_silver">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link1__silver.STL" />
+      </geometry>
+      <material name="left_silver" />
+    </visual>
+    <visual name="left_right_link_visual_yellow">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link1__yellow.STL" />
+      </geometry>
+      <material name="left_yellow" />
+    </visual>
+    <visual name="left_right_link_visual_print">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link1_silkscreen.STL" />
+      </geometry>
+      <material name="left_black" />
+    </visual>
+  </link>
+  <joint name="left_right_joint" type="revolute">
+    <origin xyz="0.01464997155193993 -0.0199448287448794 0.0369999972236626" rpy="0 0 0" />
+    <parent link="left_base_link" />
+    <child link="left_right_link" />
+    <axis xyz="1 0 0" />
+    <limit lower="0" upper="0.5047492196767601" effort="1" velocity="1" />
+  </joint>
+  <link name="left_left_link">
+    <visual name="left_left_link_visual_cover">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link2__cover.STL" />
+      </geometry>
+      <material name="left_cover" />
+    </visual>
+    <visual name="left_left_link_visual_black">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link2__black.STL" />
+      </geometry>
+      <material name="left_black" />
+    </visual>
+    <visual name="left_left_link_visual_silver">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link2__silver.STL" />
+      </geometry>
+      <material name="left_silver" />
+    </visual>
+    <visual name="left_left_link_visual_yellow">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link2__yellow.STL" />
+      </geometry>
+      <material name="left_yellow" />
+    </visual>
+    <visual name="left_left_link_visual_print">
+      <origin xyz="0 0 0" rpy="0 -1.5707963267948966 0" />
+      <geometry>
+        <mesh filename="../meshes/left/link2_silkscreen.STL" />
+      </geometry>
+      <material name="left_black" />
+    </visual>
+  </link>
+  <joint name="left_left_joint" type="revolute">
+    <origin xyz="0.01465 0.019955 0.037" rpy="0 0 0" />
+    <parent link="left_base_link" />
+    <child link="left_left_link" />
+    <axis xyz="1 0 0" />
+    <limit lower="-0.5047492196767601" upper="0" effort="1" velocity="1" />
+    <mimic joint="left_right_joint" multiplier="-1" offset="0" />
+  </joint>
+  <!-- PICO tracker datum: what TacCap-Gripper records as the tracker pose. The
+       puck mesh hangs on this link; the visual origin places the mesh's own CAD
+       part frame (an export artefact, unrelated to the device axes). Anchored on
+       the SDK's built-in tracker->EE extrinsic, which this frame reproduces exactly:
+         ^eef T_tracker = T(Ry(-90 deg)) * inverse(^tracker T_eef)
+       See scripts/_frames.py and tests/test_tracker_frame.py.
+       Teleoperation: take this frame from the URDF of the side in use. -->
+  <link name="left_tracker_link">
+    <visual>
+      <origin xyz="-0.007274248073586478 0.0011699952215673166 0.0009315197694553107" rpy="-1.5613060409504627 -0.03883052167674639 0.11111487292586897" />
+      <geometry>
+        <mesh filename="../meshes/left/link3.STL" />
+      </geometry>
+      <material name="left_silver" />
+    </visual>
+  </link>
+  <joint name="left_tracker_joint" type="fixed">
+    <origin xyz="-0.035075794 -0.029203296 0.010155299" rpy="-1.855768178207 0.742430111242 -1.979704154721" />
+    <parent link="left_base_link" />
+    <child link="left_tracker_link" />
+  </joint>
+  <link name="left_eef_link" />
+  <joint name="left_eef_joint" type="fixed">
+    <origin xyz="0.036575 0 0.1894217" rpy="0 0 0" />
+    <parent link="left_base_link" />
+    <child link="left_eef_link" />
+  </joint>
+  <!-- Wrist camera mount datum: on the dome-window axis, 22.7 mm behind the window ring (same
+       point as the slave camera). Same axes as the flange: +Z optical axis, +Y left finger. -->
+  <link name="left_camera_link" />
+  <joint name="left_camera_joint" type="fixed">
+    <origin xyz="-0.02285 0 0.047" rpy="0 0 0" />
+    <parent link="left_base_link" />
+    <child link="left_camera_link" />
+  </joint>
+  <!-- Optical frame (REP-103): on the outer apex of the camera window, 25.7 mm ahead of
+       camera_link along the optical axis; +Z optical axis, +X image right, +Y image down. -->
+  <link name="left_camera_optical_link" />
+  <joint name="left_camera_optical_joint" type="fixed">
+    <origin xyz="0 0 0.0257" rpy="0 0 -1.5707963267948966" />
+    <parent link="left_camera_link" />
+    <child link="left_camera_optical_link" />
+  </joint>
+  <!-- Massless frame matching the follower (slave) taccap_base_link, i.e. the slave mounting
+       face: 11.5 mm behind the master rear surface, same axes. Not a physical part. -->
+  <link name="left_follower_link" />
+  <joint name="left_follower_joint" type="fixed">
+    <origin xyz="0 0 -0.0115" rpy="0 0 0" />
+    <parent link="left_base_link" />
+    <child link="left_follower_link" />
+  </joint>
+</robot>

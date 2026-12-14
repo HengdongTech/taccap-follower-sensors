@@ -1,10 +1,10 @@
 # 千觉 UMI 数据重定向到本机 Skye
 
-日期：2026-12-11。本文把 `xtac_umi_g1` 数据里的指尖 TCP 位姿，换成这台 Gento Skye（`Gento_skye_v1`，命名空间 `/tj`，ROS 域 `10`，CycloneDDS）的手部目标。TCP 的来历见 [从 Pico 追踪器到指尖](TacCap-LeRobot-TCP-state-action-zh.md)，下文沿用它的记号。
+更新：2026-12-14。本文把 `xtac_umi_g1` 数据里的指尖 TCP 位姿，换成这台 Gento Skye（`Gento_skye_v1`，命名空间 `/tj`，ROS 域 `10`，CycloneDDS）的手部目标。TCP 的来历见 [从 Pico 追踪器到指尖](TacCap-LeRobot-TCP-state-action-zh.md)，下文沿用它的记号。
 
-数据里没有关节角。重定向的做法是：在真机上找到和数据里同一个 TCP，把 TCP 的运动换成 `left_tool` / `right_tool` 的目标，交给真机已有的 QP 逆解。现有 openpi 客户端发的是关节指令（`/tj/control/user/joint_cmd_*`），这条链路用不上。
+数据里没有关节角。**换装 RS00 后，采集、空跑和离线逆解直接使用 `flange_L` / `flange_R`。** 记 F 为法兰，把下文的固定变换换成 ${}^{F}T_C={}^{F}T_U\,{}^{U}T_C$，即可按相同公式从 TCP 求法兰目标。详见[法兰与 TCP 对齐](UMI-Gento-TCP-alignment-zh.md)。本文保留 U 帧推导，供核对历史数据和原厂 Apex QP 的 `left_tool` / `right_tool` 接口。后者不能直接接收法兰目标。
 
-**状态：** 公式和常数已用本机模型算过，参考代码通过了自检。安装转角是 2026-12-11 用腕图和关节反馈测出来的。TacVerse 公开样例只核对了元数据。自己录的 `hello` 已逐帧读过，见第 8 节。空跑客户端和离线可达性检查见 [skye-umi-client.md](skye-umi-client.md)。整条链路还没有在真机上发过一帧目标。
+**当前方案：** 固定升降 0.660 m，用腰部圆心描述工作空间，初始双眼参考只取一次。用第 4 节的同一个变换对齐两手绝对 State，动作采用 N0 世界系增量。训练与客户端边界以[对齐文档第 3 节](UMI-Gento-TCP-alignment-zh.md#3-固定升降把机器人绝对-state-放回训练参考系)为准。第 3、7 节保留旧的 TCP 局部动作推导。空跑客户端和离线可达性检查见 [skye-umi-client.md](skye-umi-client.md)。未向真机发送目标。
 
 ## 记号
 
@@ -14,7 +14,8 @@
 | Eᵢ | 第 i 集的导出系。原点在开录时的头显，+X 是当时的水平朝向，+Z 上 |
 | A | 数据实际所在的那个固定系，W 或 Eᵢ |
 | B | 真机 `base_link`。+X 前、+Y 左、+Z 上，`tracking_base_link` 与它重合 |
-| U | 真机手部帧 `left_tool` / `right_tool`，逆解跟踪的就是它 |
+| F | 法兰 `flange_L` / `flange_R`，本机离线逆解跟踪它 |
+| U | 手部帧 `left_tool` / `right_tool`，原厂 Apex QP 跟踪它 |
 | C | TCP：夹指闭合时两指尖最远端端面的中心 |
 
 ${}^{A}\mathbf T_B$ 读作「B 在 A 中的位姿」，全文用列向量。
@@ -114,24 +115,24 @@ TCP 在 `left_tool` 前方 178.3 mm，再往手指偏置的一侧 34.9 mm。不�
 
 只有 0° 和画面一致。这一步能分清四种装法，分不出几度以内的偏差。
 
-**夹爪尺寸用 RS00 的。** 本机两只从夹爪是 RobStride RS00。上游 XTac-UMI-Description v0.4.0 给出带转接件时安装面到 TCP 是 `(0.03485, 0, 0.2212578)` m（夹爪模型轴）。本机 `/home/nvidia/taccap_ws/src/XTac-UMI-Description` 是 v0.3.0，几何仍是早期 EL05 款的 `(0.036575, 0, 0.2129217)`，比 RS00 短 8.3 mm，不要用它的数。
+**夹爪尺寸用 RS00 的。** 本机两只从夹爪是 RobStride RS00。[整机 URDF](./urdf/Gento_Skye_v1_rs00.urdf) 使用 [Xense v0.4.1](./XTac-UMI-Description/docs/TACCAP_FLANGE_FRAMES-zh.md) 的左右独立模型，带转接件时安装面到 TCP 是 `(0.03485, 0, 0.2212578)` m（夹爪模型轴）。旧目录 `/home/nvidia/taccap_ws/src/XTac-UMI-Description` 的 v0.3.0 仍是 EL05 几何，轴向比 RS00 短 8.3 mm。
 
-**安装面的位置：按网格端面取，待量。** `Link7_L.STL` 沿 −Y 的端面在 95 mm 处，`Gento_Skye_v2_920` 的 `left_tool` 也放在 95 mm。这里把它当作转接件贴合的面。U 的原点在 138 mm 处，比这个面靠外 43 mm：
+**安装面的位置。** Skye v1 左右 Link7 网格沿 −Y 的端面在 95 mm 处，比法兰帧向外 7 mm。这里把它当作转接件贴合的面。U 的原点在 138 mm 处，比这个面靠外 43 mm：
 
 | 分量 | 算式 | 结果 |
 | --- | --- | --- |
 | 沿 U 的 +X | 221.26 − 43 | 178.3 mm |
 | 沿 U 的 −Z | 手指偏置 34.85 | 34.9 mm |
 
-法兰和转接件之间若还垫了别的零件，第一行要加上它的厚度。核对方法：夹爪闭合，量 Link7 端面到指尖最远端，应为 221.3 mm。
+2026-12-13 实测 Link7 端面到闭合指尖最远端为 221.3 mm，与模型一致。侧向 34.9 mm 仍是模型值。
 
-**为什么对齐 TCP 而不是法兰。** 主夹爪和 RS00 从夹爪长度不同，法兰对法兰会让指尖差 8.3 mm。按各自的 TCP 对齐时，腕相机相对 TCP 的位置在两者上只差 0.08 mm（主夹爪 `(0.059425, 0, 0.142422)`，RS00 `(0.059500, 0, 0.142408)`）。这样真机腕图里指尖和物体的相对位置与数据一致。
+**为什么对齐 TCP 而不是法兰。** 主夹爪和 RS00 从夹爪长度不同，法兰对法兰会让指尖沿工具轴差 8.3 mm。按各自的 TCP 对齐时，两者腕相机视点相对指尖的位置只差约 0.08 mm。按夹爪模型轴表示，从 `*_camera_optical_link` 原点指向 EEF 的向量分别是主爪 `(0.059425, 0, 0.116722)` m、RS00 `(0.059500, 0, 0.116708)` m。v0.4.1 的视点已在 `*_camera_link` 前方 25.7 mm，不再额外补偿。
 
 本目录 `urdf/Gento_Skye_v2_920_taccap.urdf` 不能用来读这个常数。它是 v2_920 的臂，本机配置是 `Gento_skye_v1`；夹爪几何是 EL05；并且它把夹爪的 +Z 装在了 Link7 的 +Z 上，也就是 Joint7 的转轴方向，和上面腕图测到的指向差 90°。
 
 ## 3 · 路线 A：相对当前 TCP
 
-训练和部署都用这条路线。它不需要数据世界系到 `base_link` 的标定。
+这是历史方案，仅作对照。局部动作本身不依赖数据世界系到 `base_link` 的标定，但绝对 State 仍要对齐。
 
 **训练标签。** 第 k 行的 state 给出当前 TCP，往后 H 行的 action 给出之后 H 步的 TCP。把它们写成当前 TCP 自身坐标系里的位姿：
 
@@ -176,14 +177,16 @@ $$
 {}^{B}\mathbf T_U^{\rm 目标}(k)={}^{B}\mathbf T_A\;{}^{A}\mathbf T_C(k)\;\bigl({}^{U}\mathbf T_C\bigr)^{-1}.
 $$
 
-ψ 取 0：采集时人面朝作业区，真机也面朝作业区。d 有两种取法：
+若采集与机器人作业前向一致，可先假定 ψ 为 0，否则应标定偏航。d 有两种取法：
 
 | 取法 | d | 适用 |
 | --- | --- | --- |
 | 头对头 | `eyes_link` 在 `base_link` 中的位置。升降 0.66 m 时是 `(0.247, 0, 1.750)` | 数据在 Eᵢ 系，原点就是头显 |
 | 手对手 | 让第 0 帧双手 TCP 的中点落在真机当前双手 TCP 的中点 | 没录头显，或只想看轨迹形状 |
 
-PC 数据若录了 `head.*`，先按 TCP 文档第 2 节用第 0 帧头显的位置和偏航换到 Eᵢ，再用头对头。
+头对头只取机器人初始化时的 `eyes_link` 位置和水平前向，不随头、腰运动刷新。`eyes_link` 与双鱼眼真实光心中点之间的偏差待标定。若模型保留会话系 W，按选定参考集的 `head.*` 位置和偏航构造固定 D，把头显偏移合入 $M=P D^{-1}$；不能只在推理时改成每集 Eᵢ。若训练数据已经是 Eᵢ，不要重复补偿。
+
+**翻页任务反例：** 直接把 W 放在双眼位置与补偿头显位置、偏航是两种不同放置。后者算得第一帧双手中点离地 124.37 cm，但 5 集首帧均未解出双臂姿态。见[测试范围、旧图 100 cm 的来源及当前结论](UMI-Gento-TCP-alignment-zh.md#4-翻页任务从旧图到双眼对齐)。两者都不是实机标定。
 
 当前姿态下真机 TCP 相对 `eyes_link`：左 `(0.53, 0.22, −0.72)` m，右 `(0.55, −0.24, −0.69)` m。拿数据第 0 帧的 `tcp.x/y/z` 比一下，就知道人手起点和真机 home 差多远。头对头时，真机眼睛到桌面的高度要和采集者头显到桌面的高度接近，桌面才落在同一处；这个高度靠升降调。
 
@@ -224,10 +227,7 @@ PC 录制器的键名不同（`wrist_cam`、`tactile_left`、`tactile_right`）�
 
 **夹爪开度。** 两边都是各自行程上的归一化值，这里直接对应。样例里主夹爪全开是 1.145 rad（左）和 1.209 rad（右），本机从夹爪是 1.163 rad 和 1.176 rad。同一个归一化值对应的指尖间距是否相同，没有量过。
 
-**state 里的 TCP。** 数据里是 A 系的绝对位姿，真机上没有同一个原点。两种处理：
-
-- 用路线 A 时，从 state 里去掉绝对 TCP，只留夹爪开度。需要双手关系时，加一项「右手 TCP 在左手 TCP 系里的位姿」${}^{C_L}\mathbf T_{C_R}$，它在两边都能算，也和基座无关。
-- 要保留绝对量时，两边都换到头部锚定的系：数据换到 Eᵢ，真机用 $\mathrm{Trans}(-\mathbf p_{\rm eyes})\,{}^{B}\mathbf T_C$。这等于路线 B 的头对头。
+**state 里的 TCP。** 保留 A 系绝对位姿。用第 4 节的固定 $M={}^BT_A$ 把实测 TCP 左乘 $M^{-1}$ 后交给策略。服务器返回的 A 系绝对目标再左乘 M，换回 B 系做法兰 IK。TacVerse 的会话世界原点不一定在第 0 帧头显，不要直接减掉 `eyes_link`。优先核对工作台与任务物体；未标定的手对手或头对头只用于离线对照。
 
 **头部图像。** `head_left`、`head_right` 是 Pico 头显双目。本机头部是 GMSL 鱼眼（`/camera/left_eye/image_h264`、`/camera/right_eye/image_h264`），视角和畸变不同。训练时去掉这两路，或者另采少量本机图像再微调。`head.*` 位姿是人头，不发给真机。
 
@@ -235,7 +235,7 @@ PC 录制器的键名不同（`wrist_cam`、`tactile_left`、`tactile_right`）�
 
 ## 7 · 参考实现
 
-只依赖 NumPy。自检结果：
+以下是旧路线 A 的局部动作对照代码，`tool_targets` 不是当前 N0 世界系动作解码器。只依赖 NumPy。自检结果：
 
 - 绕 +Z 转 90° 得到 `r1..r6 = (0, 1, 0, −1, 0, 0)`，与 TCP 文档的验算一致。
 - 给数据套上任意刚体变换 M 后，真机目标与 `M·T(k+j)` 的最大差是 `9e-16`。
@@ -387,8 +387,8 @@ def tool_targets(base_T_tool_now, rel9, side, convention):
 | 世界系与每集导出系 | `XTac-UMI-G1-Docs` 的 `docs/common/coordinates.md` |
 | `mirrored-v1`、state 与 action 的定义、会话世界系 | [`TacVerse/TacVerse`](https://huggingface.co/datasets/TacVerse/TacVerse) 说明的 5.2 到 5.4 节 |
 | 样例的字段、外参、设备版本、统计 | [`TacVerse/xtac-umi-g1-stack-three-blocks`](https://huggingface.co/datasets/TacVerse/xtac-umi-g1-stack-three-blocks) 的 `meta/info.json`、`taccap_extrinsics.json`、`xumi_collection_devices.json`、`stats.json` |
-| RS00 从夹爪的 EEF、腕相机位置 | 上游 `xtac-umi-description` v0.4.0：`docs/TACCAP_FLANGE_FRAMES.md`、`taccap_g1_slave_rs00_<side>_with_mount.urdf` |
-| TCP 轴与 `eef_link` 的关系、追踪器帧 | 本机 `/home/nvidia/taccap_ws/src/XTac-UMI-Description`（v0.3.0）的 `scripts/_frames.py` |
+| RS00 从夹爪的 EEF、腕相机位置 | [v0.4.1 坐标系说明](./XTac-UMI-Description/docs/TACCAP_FLANGE_FRAMES-zh.md)、[整机装配](./urdf/Gento_Skye_v1_rs00.urdf.xacro) |
+| TCP 轴与 `eef_link` 的关系、追踪器帧 | [v0.4.1 的 scripts/_frames.py](./XTac-UMI-Description/scripts/_frames.py) |
 | Skye 手部帧、`eyes_link` | `/opt/kernelmind/apex/install/marvin_description/share/marvin_description/mjcf/Gento_Skye_v1/Gento_Skye_v1.xml` |
 | 末端帧名 | `/opt/kernelmind/apex/install/marvin_teleop/share/marvin_teleop/config/skye_v1/robot_param.yaml` |
 | 手任务 | `marvin_qp_controller/config/skye_v1/ik_tasks.yaml` |

@@ -1,0 +1,227 @@
+{
+  "model": "taccap_g1_slave_rs00",
+  "side": "right",
+  "status": "simulation_preview",
+  "units": {
+    "length": "m",
+    "angle": "rad",
+    "mass": "kg"
+  },
+  "frames": {
+    "root": "taccap_mount_link (with_mount) / taccap_base_link",
+    "base": "taccap_base_link",
+    "tcp": "taccap_eef_link",
+    "scope": "URDF, MJCF and USD share these names; details in urdf_frames"
+  },
+  "independent_dof": 1,
+  "finger_motor": {
+    "motor": "RobStride RS00",
+    "continuous_stall_torque_nm": 3.6,
+    "source": "https://github.com/XenseRobotics-AI/TacCap-Gripper/blob/56bcb1a526dde0bad7e93004081ed254507534ee/README.md#L278"
+  },
+  "joint_contract": {
+    "active_joint": "taccap_right_finger_joint",
+    "mimic_joint": "taccap_left_finger_joint",
+    "axis": [
+      1,
+      0,
+      0
+    ],
+    "opening_limit_rad": 0.5047492196767601,
+    "mimic_multiplier": -1
+  },
+  "parameter_notes": {
+    "joint_limits": "Opening limit 28.92 degrees (0.5047492196767601 rad). Both hinge axes +X in the base frame; the -Y taccap_right_finger_joint drives (positive opens) and taccap_left_finger_joint mimics with multiplier -1.",
+    "masses": "Bare 0.930 kg: body 0.199, motor 0.397, left/right finger 0.158 each, camera body 0.018; Asm_link adapter 0.035 (0.965 kg with mount). Masses, COMs and full inertia tensors are copied from the locked model snapshot.",
+    "inertia_source": "Right slave: weighed part masses with CAD COMs and COM-centred tensors (not rescaled to the weighed mass); housing inertia is the CAD remainder. The camera body uses the EL05 camera-module properties.",
+    "effort": "3.6 Nm: continuous stall torque of the RS00 finger motor, per the TacCap-Gripper SDK force-position configuration. The same value is the MJCF actuator forcerange and the USD drive maxForce.",
+    "velocity": "1 rad/s URDF joint velocity limit (simulation value).",
+    "contacts": "Opening range, damping, friction and contact settings match the EL05 slave.",
+    "collision_meshes": "Simplified collision meshes (about 15k faces with mount); camera collision uses the visual camera mesh."
+  },
+  "urdf_frames": {
+    "base": "taccap_base_link",
+    "mount": "taccap_mount_link",
+    "eef": "taccap_eef_link",
+    "active_joint": "taccap_right_finger_joint",
+    "mimic_joint": "taccap_left_finger_joint",
+    "base_definition": "Gripper mounting face centre (body/adapter mating face) in both variants; carries the body meshes and 0.199 kg body inertial. Motor and physical camera have separate fixed links.",
+    "axes": "+Z tool axis toward the fingertips, +Y toward the left finger, +X toward the off-axis fingers; taccap_eef_link has the same axes",
+    "base_to_eef_xyz_m": [
+      0.03485,
+      0.0,
+      0.209257751567
+    ],
+    "with_mount": {
+      "root": "taccap_mount_link",
+      "root_origin": "Asm_link robot-side face centre (attaches to the arm flange)",
+      "mount_to_base_xyz_m": [
+        0.0,
+        0.0,
+        0.012
+      ],
+      "root_to_eef_xyz_m": [
+        0.03485,
+        0.0,
+        0.221257751567
+      ]
+    },
+    "without_mount": {
+      "root": "taccap_base_link",
+      "root_to_eef_xyz_m": [
+        0.03485,
+        0.0,
+        0.209257751567
+      ]
+    },
+    "mount_thickness_m": 0.012,
+    "mount_interface": "Asm_link: 4 x 6.5 mm through holes on 50 mm PCD at 45 deg, 26 mm centre bore; set the clocking about +Z per installation",
+    "eef_pose_policy": "Centre of the closed fingertips' most distal face, from the upstream RS00 CAD datums (agrees with the shipped meshes within 0.02 mm).",
+    "finger_frames": "Finger link frames share base axes (joint origin rpy 0, hinge axis +X). Hinges at (12.85, +19.925, 56.85) mm (left finger) and (7.85, -19.925, 56.85) mm (right finger) from taccap_base_link; finger meshes keep the upstream +/-0.0585610566364 rad CAD-posture correction so that q=0 is closed.",
+    "camera": {
+      "links": [
+        "taccap_camera_link",
+        "taccap_camera_optical_link"
+      ],
+      "source": "Placement of the camera CAD part in the RS00 CAD model, on the dome-window axis 22.7 mm behind the window ring; from the taccap_base_link origin: dX -24.65 mm, dY 0, dZ 66.85 mm.",
+      "camera_link_origin": "Camera mount datum on the window axis, 22.7 mm behind the window ring",
+      "axes": "camera_link shares the base/flange and EEF axes (+Z optical axis = tool axis, +Y left finger, +X toward the off-axis fingers); optical link rpy [0, 0, -pi/2] (REP-103: +Z optical axis, +X image right, +Y image down toward the fingers)",
+      "intrinsics": "Per-device fisheye intrinsics are stored in the gripper firmware (TacCap-Gripper SDK)",
+      "base_to_camera_xyz_m": [
+        -0.02465,
+        0.0,
+        0.06685
+      ],
+      "base_to_camera_rpy_rad": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "optical_link_origin": "camera_optical_link is the camera viewpoint: the outer apex of the lens window, xyz [0, 0, 0.0257] from camera_link (rpy [0, 0, -pi/2]). Use it for camera extrinsics and simulated cameras.",
+      "base_to_optical_xyz_m": [
+        -0.02465,
+        0.0,
+        0.09255
+      ]
+    },
+    "master_correspondence": {
+      "frame": "Master <side>_follower_link is the slave mounting face (taccap_base_link), same axes",
+      "slave_minus_master_xyz_m": {
+        "eef": [
+          -0.001725,
+          0.0,
+          0.008335751567
+        ],
+        "camera": [
+          -0.0018,
+          0.0,
+          0.00835
+        ]
+      },
+      "note": "The masters match the EL05 slave within 0.1 mm. In the follower frame the RS00 slave EEF and camera sit at these offsets from the master's; map teleoperation through each model's own taccap_eef_link / <side>_eef_link."
+    }
+  },
+  "model_revision": "slave-v2026.12.05 (RS00)",
+  "upstream": "config/upstream.json",
+  "usd": {
+    "generator": "scripts/generate_usd.py",
+    "entry_points": [
+      "usd/taccap_g1_slave_rs00_right.usda",
+      "usd/taccap_g1_slave_rs00_right_with_mount.usda"
+    ],
+    "default_prim": "/TacCap",
+    "up_axis": "Z",
+    "linear_unit": "m",
+    "mass_unit": "kg",
+    "angular_unit": "degree",
+    "collider_approximation": "convexHull",
+    "collision_from_visuals": false,
+    "merge_fixed_joints": false,
+    "articulation": {
+      "fixed_base": true,
+      "anchor_joint": "joints/root_fixed_joint",
+      "driven_joint": "taccap_right_finger_joint",
+      "mimic_schema": "PhysxMimicJointAPI:rotZ",
+      "mimic_joint": "taccap_left_finger_joint",
+      "mimic_gearing": 1.0,
+      "mimic_offset": 0.0
+    },
+    "drive": {
+      "type": "force",
+      "target_type": "position",
+      "source": "config/mujoco.xml actuator/position[@joint='taccap_right_finger_joint']",
+      "stiffness_nm_per_degree": 0.6981317007977318,
+      "damping_nm_s_per_degree": 0.03490658503988659,
+      "max_force_nm": 3.6,
+      "status": "MuJoCo position gains converted per-radian to per-degree"
+    },
+    "mesh_layers": "usd/meshes/right/**/*.usdc",
+    "shipped_layers_sha256": {
+      "usd/meshes/right/body_link.usdc": "f57c3844ba6a4c98789ef31715dff02ebe35aee1265697a9f667eb7b55334089",
+      "usd/meshes/right/body_link__black.usdc": "cfad576f2eba81e1cbfdb46da6c458d7d1a634df5e8a835c7424f3487c655e44",
+      "usd/meshes/right/body_link__light.usdc": "3c115ca200bebdeda1372bd01ee9e1d32006b51e28c9d3e6c28874e31947aa1a",
+      "usd/meshes/right/body_link__silver.usdc": "08118395879c9370a7271e1994933ef44a83cb465e492f1d7bddacd7a2d46426",
+      "usd/meshes/right/body_link__yellow.usdc": "6bc4cc84dd706a1ca6bfa86ed45dd7254daeff20526b73253d38f55d1276ccef",
+      "usd/meshes/right/camera_link.usdc": "c8f14580804955b65445b637e6ce4e75ea57c57e73ee8ce9d504f29747fb17cb",
+      "usd/meshes/right/camera_link__black.usdc": "f9d595e0a8a63a8f7982628da737e5be4752b8e41b8aa116cc7de170258784c5",
+      "usd/meshes/right/camera_link__lens.usdc": "604ecf712f98e576de13da44bca58384f17ba298e23e1014c178397644c8050d",
+      "usd/meshes/right/collision/body_link.usdc": "7ead2c675c83ee40d6a91fc4c9a7ae029acc69bd047f2d62d78362f0a329619d",
+      "usd/meshes/right/collision/flange_link.usdc": "10d4b06009c1c19631425d598c090bc7fb25fba286b23a034a712bdc37984887",
+      "usd/meshes/right/collision/left_link.usdc": "f657bda3a9bc39660b8aed951272345df676cfe51f39613ac0fdca2aebfcd10d",
+      "usd/meshes/right/collision/motor_link.usdc": "5e8cc1801439387e3f5e9315d73cdb951770a3d5f2f0bb6a14337c5f476d4481",
+      "usd/meshes/right/collision/right_link.usdc": "7b1622061b12ec7c5dff0807f8c4413e960b764ed6a5c50c333b16d573c7a135",
+      "usd/meshes/right/flange_link.usdc": "27b2028e7de25ba0cdbab381c8061f0d0aa212104e910c3cb1b228a2ee02be05",
+      "usd/meshes/right/flange_link__al6061_t6_anodized.usdc": "27b2028e7de25ba0cdbab381c8061f0d0aa212104e910c3cb1b228a2ee02be05",
+      "usd/meshes/right/left_link.usdc": "115350a180582eeb77192e3ce793f2afe221ab92689879b63090c114bc069cf3",
+      "usd/meshes/right/left_link__black.usdc": "09ce490d1791a984ebd87b56268946828a3ef65aafce03394551b17974bbc406",
+      "usd/meshes/right/left_link__cover.usdc": "dfe7ef94dbc01feaa07f5b4ec6be518387e4a9e4cc3bdb794f5f599b8b763fe4",
+      "usd/meshes/right/left_link__gel.usdc": "c3e330b20536e8e2eb3fe2c62a0025b52593859d2c24d9b47bfce0075b8c350b",
+      "usd/meshes/right/left_link__silver.usdc": "8eb2630d8ba93b0bfd68c9137129f20a9cab15aee55d920a0c0435f8932c4aab",
+      "usd/meshes/right/left_link__yellow.usdc": "a6616cb0e33451c9e3788848f634bd522acfa17b74ca97865ae1166ed3bc656f",
+      "usd/meshes/right/left_link_silkscreen.usdc": "cedf2b5b06077940ddf1a6b03030e93d2026418d969868049fdc80d3ad107e4c",
+      "usd/meshes/right/motor_link.usdc": "7492bd37ec5ea58cb065c86435dee1c2c990c98e31ace2ec5278015c3c5d3758",
+      "usd/meshes/right/motor_link__black.usdc": "e8f85ccae742964baeb8ba72e40c84077f60b2f1f34764d9555e7bf6c6d05463",
+      "usd/meshes/right/motor_link__silver.usdc": "87329d2148b9cb486804c8459564655fb22bede900531fdc32175aeaa08c2105",
+      "usd/meshes/right/motor_link__yellow.usdc": "c60ed26eafde1540cb0c00d0cea2fbf55fe2622652446ac77e5f9892bfb50b4b",
+      "usd/meshes/right/right_link.usdc": "fd4c0518b1923a2ad3f4af5f47ccac60e6c50f43671a294b3f419a5f30e3af05",
+      "usd/meshes/right/right_link__black.usdc": "406897484ac5f91dfcdd39157ace9fe0875edb0938b04b0008e65655550c0030",
+      "usd/meshes/right/right_link__cover.usdc": "5c5149758179d228446a1fe1d0b27cd18934598d2b20b8375ef6a1a459bf5795",
+      "usd/meshes/right/right_link__gel.usdc": "42705ffff18cc720e0c15312ff26ae2eae069e353a0abc116cd11274d7de069a",
+      "usd/meshes/right/right_link__silver.usdc": "336434e7c78bb0f149c0a35e778066582eaffa329d00b5d1ed2b0b773783c284",
+      "usd/meshes/right/right_link__yellow.usdc": "6d4c899bdeb7fffab096c391daab218e0b9374ff35e344d58d55b58c3f225a66",
+      "usd/meshes/right/right_link_silkscreen.usdc": "c9339f1f0b920694032b21bcf711d83df80e7aa763ed09251fb7e12e2384f8ea",
+      "usd/taccap_g1_slave_rs00_right.usda": "2a9752ea5d7213b41a97d94dfe11d6a1ded98042302525166e039d52d0abbe7c",
+      "usd/taccap_g1_slave_rs00_right_with_mount.usda": "112727d7f16931f855b0381b191a8b69ba7a131e70b78031b1b1eab9c0cace93"
+    }
+  },
+  "mesh_sha256": {
+    "body_link.STL": "1ff77476b1ce8bbbc67b4cc000e30bb097ee67b27c042544d149bd041ab51b68",
+    "body_link__black.STL": "6dcd78eb5efe70dc1ef09e93b9327b6dc053e3a1314386c8b2c20c8d67adf715",
+    "body_link__light.STL": "eade1cf5e971836daf3b082794f2aaa2dc916a6b57ee72944a01f13102b7c36d",
+    "body_link__silver.STL": "047d3132537e22ee47417766a3b582a41ecbb994477ba2ec39d06b0766b2a71c",
+    "body_link__yellow.STL": "78ac9bf1eebddbcf1218b91b33c070392f64309f29bd7f575b4b2e9c1516a90f",
+    "camera_link.STL": "e0332785c571b6a318f07f919d90d88d7772c7578e28a840220153041c23f6e5",
+    "camera_link__black.STL": "63be256cd876b0ab0276ce0566a79cf51b8ab33569b86894e4847a45bc700cc6",
+    "camera_link__lens.STL": "d5e032c5e9780acd36ebff9bd1d1cfbb708a76e33d91b407b9a8031dfc6ae82b",
+    "flange_link.STL": "4c23aef55f53d59d3b8458801789d76b59702a4c49599f8352634cc425ea3139",
+    "flange_link__al6061_t6_anodized.STL": "4c23aef55f53d59d3b8458801789d76b59702a4c49599f8352634cc425ea3139",
+    "left_link.STL": "0fb32f4070f1f898c68749dcfed4e002e97cb20b07f8c9344c506c8a8f8e167e",
+    "left_link__black.STL": "690c703a689bb337a32b171f64b461e1ebb4a368684a2e87b930e78f82121f18",
+    "left_link__cover.STL": "e068cffc68e7ea30d98a5f378dd74c032dd42efca6b3df3e85bfb49b997b2aa4",
+    "left_link__gel.STL": "a8c6e4b59261f9477bfae769e86c1cd30715e4dd8aeb01c9f21469537bccae7b",
+    "left_link__silver.STL": "ac03fe699c1f4602cc30379241840a0f1c95d83a3614030c61df8ee9647720da",
+    "left_link__yellow.STL": "ef28724f82f356137abfb047c44e5018f038e832ca5a907fead11667f463ed59",
+    "left_link_silkscreen.STL": "869965eb5de50d39019a1e5576f9b285116eb3892071dd4b5f69eb1d236fc576",
+    "motor_link.STL": "5f8048a5eb38a1f94577204076cd4aee92e6c4a70d491ee2d875ea6a399a8efe",
+    "motor_link__black.STL": "d0a72045325a13a310c1e13901665977011002668ca86de8a19786e851f201bf",
+    "motor_link__silver.STL": "87a1a222a95f8d645afa66e0e13b68972ce98dbeabc8dd9973b9e6c0b67a24b1",
+    "motor_link__yellow.STL": "0c1309adc57439ff09581b0c4bf47f85081d741c6ce8d5548ab0f5da2440880f",
+    "right_link.STL": "7a8699fc2c555a6fc52424d8acdfe0bae6bfbe1caf2d89350448f4292aa19098",
+    "right_link__black.STL": "293a2fab7cef11850f54c32a1c401d51f89262735dd57ffdd577abcd5352f965",
+    "right_link__cover.STL": "950aa6cca89612aab8933c05b5e2f58898226e10c9f166e0c09dfc85562f83fe",
+    "right_link__gel.STL": "69173ac988031fa91955981795d0f09ffa0801dd7c5861b4554fe975a6511c4f",
+    "right_link__silver.STL": "d1921baa0180e8594ce533c53087a4b019e54bf98d325696bc30b9bf926fb391",
+    "right_link__yellow.STL": "329779965ef22e0c6472daf3063c40dbaac027bede588149c3193dcc3d86ff6b",
+    "right_link_silkscreen.STL": "83f98acaf3229b35b6bc7c40de504472fd201d972706547f9ef2f9228752b8e9"
+  }
+}
